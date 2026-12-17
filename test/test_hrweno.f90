@@ -20,7 +20,8 @@ contains
       testsuite = [ &
                   new_unittest("weno with uniform grid", test_weno_uniform), &
                   new_unittest("array 'c' for non-uniform grid", test_calc_cnu), &
-                  new_unittest("weno with non-uniform grid", test_weno_nonuniform) &
+                  new_unittest("weno with non-uniform grid", test_weno_nonuniform), &
+                  new_unittest("weno default order (k=3)", test_weno_default_k) &
                   ]
 
    end subroutine
@@ -158,5 +159,36 @@ contains
       end do
 
    end subroutine test_weno_nonuniform
+
+   subroutine test_weno_default_k(error)
+   !! Regression test: omitting 'k' must give the default k=3 (uniform and non-uniform grid).
+      type(error_type), allocatable, intent(out) :: error
+      integer, parameter :: nc = 30
+      type(weno) :: w_default, w_k3
+      real(dp) :: xedges(0:nc), v(nc), vl_d(nc), vr_d(nc), vl_3(nc), vr_3(nc)
+      integer :: i
+
+      v = 0
+      v(nc/3:2*nc/3) = 1
+
+      ! Uniform grid
+      w_default = weno(nc)
+      w_k3 = weno(nc, k=3)
+      call check(error, w_default%k, 3)
+      if (allocated(error)) return
+      call w_default%reconstruct(v, vl_d, vr_d)
+      call w_k3%reconstruct(v, vl_3, vr_3)
+      call check(error, maxval(abs(vl_d - vl_3)) + maxval(abs(vr_d - vr_3)), 0.0_dp, thr=0.0_dp)
+      if (allocated(error)) return
+
+      ! Non-uniform grid
+      xedges = [(real(i, dp)**1.2_dp, i=0, nc)]
+      w_default = weno(nc, xedges=xedges)
+      w_k3 = weno(nc, k=3, xedges=xedges)
+      call w_default%reconstruct(v, vl_d, vr_d)
+      call w_k3%reconstruct(v, vl_3, vr_3)
+      call check(error, maxval(abs(vl_d - vl_3)) + maxval(abs(vr_d - vr_3)), 0.0_dp, thr=0.0_dp)
+
+   end subroutine test_weno_default_k
 
 end module test_hrweno

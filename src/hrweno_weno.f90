@@ -97,22 +97,8 @@ contains
          end if
       end if
 
-      if (present(xedges)) then
-         if (size(xedges) == ncells + 1) then
-            self%uniform_grid = .false.
-            allocate (self%cnu(0:k - 1, -1:k - 1, 1:ncells))
-            call self%calc_cnu(xedges)
-         else
-            self%msg = "Invalid input 'xedges': size(xedges) /= ncells + 1."
-            self%ierr = 1
-            error stop self%msg
-         end if
-      else
-         self%uniform_grid = .true.
-      end if
-
       ! Select constant parameters according to order of the method
-      select case (k)
+      select case (self%k)
       case (1)
          self%d = d1
          self%c = c1
@@ -123,6 +109,20 @@ contains
          self%d = d3
          self%c = c3
       end select
+
+      if (present(xedges)) then
+         if (size(xedges) == ncells + 1) then
+            self%uniform_grid = .false.
+            allocate (self%cnu(0:self%k - 1, -1:self%k - 1, 1:ncells))
+            call self%calc_cnu(xedges)
+         else
+            self%msg = "Invalid input 'xedges': size(xedges) /= ncells + 1."
+            self%ierr = 1
+            error stop self%msg
+         end if
+      else
+         self%uniform_grid = .true.
+      end if
 
    end function weno_init
 
