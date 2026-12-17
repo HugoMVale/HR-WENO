@@ -171,7 +171,7 @@ contains
       integer, intent(in) :: action
          !! parameter to select output action
 
-      character(*), parameter :: folder = ".\output\example2\"
+      character(*), parameter :: folder = "output/example2/"
       real(rk) :: time_elapsed
       integer, save :: funit_x(size(nc)) = 0, funit_u = 0
       integer :: i, j
