@@ -193,7 +193,7 @@ contains
       character(*), intent(in), optional :: name
         !! grid name (default="")
 
-      real(dp) :: xedges(0:ncells), a
+      real(dp) :: xedges(0:ncells), s(0:ncells), q, w
       integer :: i
 
       ! Check input
@@ -208,10 +208,29 @@ contains
       end if
 
       ! Compute mesh
-      a = (xmax - xmin)/(ratio**ncells - 1.0_dp)
-      do i = 0, ncells
-         xedges(i) = xmin + a*(ratio**i - 1)
+      ! The edges are built from the cumulative sum of the relative cell widths, which is
+      ! well-behaved for ratio = 1 and ratio close to 1 (no 0/0 or cancellation). For
+      ! ratio > 1 the grid is computed for 1/ratio and mirrored, so that no width exceeds 1
+      ! and nothing overflows.
+      q = min(ratio, 1.0_dp/ratio)
+      s(0) = 0.0_dp
+      w = 1.0_dp
+      do i = 1, ncells
+         s(i) = s(i - 1) + w
+         w = w*q
       end do
+
+      if (ratio <= 1.0_dp) then
+         do i = 1, ncells - 1
+            xedges(i) = xmin + (xmax - xmin)*(s(i)/s(ncells))
+         end do
+      else
+         do i = 1, ncells - 1
+            xedges(i) = xmax - (xmax - xmin)*(s(ncells - i)/s(ncells))
+         end do
+      end if
+      xedges(0) = xmin
+      xedges(ncells) = xmax
 
       self%scale = "geometric"
       call self%compute(xedges, name)

@@ -24,7 +24,8 @@ contains
                   new_unittest("geometric", test_geometric), &
                   new_unittest("bilinear", test_bilinear), &
                   new_unittest("copy is independent", test_copy), &
-                  new_unittest("reinit with another grid type", test_reinit) &
+                  new_unittest("reinit with another grid type", test_reinit), &
+                  new_unittest("geometric limiting cases", test_geometric_limits) &
                   ]
 
    end subroutine
@@ -225,5 +226,49 @@ contains
       call check(error, maxval(abs(g%edges - ref%edges)), 0.0_dp, thr=0.0_dp)
 
    end subroutine check_same
+
+   subroutine test_geometric_limits(error)
+   !! Regression test: ratio = 1 (and close to 1) must give a linear grid; large ratios
+   !! must not produce NaN.
+      type(error_type), allocatable, intent(out) :: error
+      type(grid1) :: gx, glin
+      real(dp), parameter :: xmin = 2.0_dp, xmax = 7.0_dp
+      integer, parameter :: nc = 50
+      real(dp) :: ratio(2), rdec_inc(2)
+      integer :: k
+
+      call glin%linear(xmin, xmax, nc)
+
+      ratio = [1.0_dp, 1.0_dp + 1e-12_dp]
+      do k = 1, size(ratio)
+         call gx%geometric(xmin, xmax, ratio(k), nc)
+         call check(error, all(gx%edges == gx%edges), .true.)
+         if (allocated(error)) return
+         call check(error, maxval(abs(gx%edges - glin%edges)), 0.0_dp, thr=1e-9_dp)
+         if (allocated(error)) return
+         call check(error, gx%edges(0), xmin)
+         if (allocated(error)) return
+         call check(error, gx%edges(nc), xmax)
+         if (allocated(error)) return
+      end do
+
+      ! Decreasing and increasing widths: constant ratio between consecutive widths
+      rdec_inc = [0.9_dp, 1.1_dp]
+      do k = 1, 2
+         call gx%geometric(xmin, xmax, rdec_inc(k), nc)
+         call check(error, gx%width(nc/2 + 1)/gx%width(nc/2), rdec_inc(k), &
+                    rel=.true., thr=1e-10_dp)
+         if (allocated(error)) return
+         call check(error, all(gx%width > 0.0_dp), .true.)
+         if (allocated(error)) return
+      end do
+
+      ! Extreme ratio: no NaN
+      call gx%geometric(xmin, xmax, 2.0_dp, 2000)
+      call check(error, all(gx%edges == gx%edges), .true.)
+      if (allocated(error)) return
+      call check(error, gx%edges(2000), xmax)
+
+   end subroutine test_geometric_limits
 
 end module test_grid
