@@ -1,4 +1,4 @@
-name: Build and test pkg
+name: Test
 
 on: [push, pull_request, workflow_dispatch]
 
