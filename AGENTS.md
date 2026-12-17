@@ -8,7 +8,7 @@ The Fortran toolchain (`gfortran`, `fpm`) comes from the `fortran` micromamba en
 
 `hrweno` is a modern-Fortran library of high-resolution WENO schemes (up to 5th order) and TVD time integrators (Runge-Kutta up to 3rd order, 3rd order multi-step) for hyperbolic conservation laws. All methods follow Shu, ICASE 97-65 (1997), see `doc/Shu-WENO-notes.pdf`; equation numbers are cited in comments, keep them when editing.
 
-- Language: Fortran 2018, free-form
+- Language: Fortran 2018, free-form (Python is used only for the plotting scripts in `example/`, which need numpy/matplotlib and are not part of the library or CI)
 - Build system: **fpm** only
 - Dependencies: `stdlib` (only `optval`); dev: `test-drive`
 
@@ -42,12 +42,12 @@ API docs: `ford ./api-doc-ford.md` (output in `_site/`, generated, do not edit).
 - Modules are named `hrweno_*`; each is `private` by default with an explicit `public` list.
 - Public procedures are documented with FORD comments (`!!` after the declaration, `!!` for every argument, LaTeX in `\( \)`).
 - Prefer `pure` procedures. `weno%reconstruct` is performance-critical (called per step per dimension): avoid allocations and extra branching in it.
-- Input validation currently uses `error stop` with a message (also stored in `msg`/`ierr`).
+- Error handling: `error stop` is **not** the intended mechanism; it is legacy and is to be replaced by a proper, recoverable scheme (design pending, ask before choosing one). Do not add new `error stop` calls for input validation in new code; if unavoidable, flag it in your summary.
 - Tests use test-drive; each module has a `test_*.f90` registered in `test/main.f90`. Every bug fix needs a regression test.
 - Keep numerical changes verifiable against the paper (order of accuracy, known solutions), not just "tests still pass".
 
 ## Important notes
 
 - Do not edit `_site/`, `build/`, or generated output data.
-- Do not change `fpm.toml` dependencies or CI action versions without being asked.
-- Do not commit unless asked. Work is done on branch `next`; `main` is the release branch.
+- Changing `fpm.toml` dependencies or CI workflows is allowed, but ask for confirmation first.
+- Do not commit unless asked. Work is done on branch `next`, which is merged into `main` through a PR; never push to `main` directly.
