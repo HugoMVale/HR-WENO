@@ -22,9 +22,9 @@ module hrweno_grids
         !! vector(ncells) of cell centers, \( x_i \)
       real(dp), allocatable :: width(:)
         !! vector(ncells) of cell widths,  \( x_{i+1/2} - x_{i-1/2} \)
-      real(dp), dimension(:), pointer :: left => null()
+      real(dp), allocatable :: left(:)
         !! vector(ncells) of left cell boundaries, \( x_{i-1/2} \)
-      real(dp), dimension(:), pointer :: right => null()
+      real(dp), allocatable :: right(:)
         !! vector(ncells) of right cell boundaries, \( x_{i+1/2} \)
    contains
       procedure, pass(self) :: linear => grid1_linear
@@ -230,7 +230,7 @@ contains
 
    pure subroutine grid1_compute(self, xedges, name)
    !! Auxiliar procedure to compute/assign grid components.
-      class(grid1), intent(inout), target :: self
+      class(grid1), intent(inout) :: self
         !! object
       real(dp), intent(in) :: xedges(0:)
         !! grid edges
@@ -240,8 +240,8 @@ contains
       ! Map values to grid object
       self%ncells = ubound(xedges, 1)
       self%edges = xedges
-      self%left => self%edges(0:self%ncells - 1)
-      self%right => self%edges(1:self%ncells)
+      self%left = self%edges(0:self%ncells - 1)
+      self%right = self%edges(1:self%ncells)
       self%center = (self%left + self%right)/2
       self%width = self%right - self%left
       if (present(name)) then
@@ -254,7 +254,7 @@ contains
 
    pure subroutine grid1_clear(self)
    !! Clear grid object.
-      class(grid1), intent(inout), target :: self
+      class(grid1), intent(inout) :: self
         !! object
 
       ! Reset all variables
@@ -262,8 +262,8 @@ contains
       if (allocated(self%edges)) deallocate (self%edges)
       if (allocated(self%center)) deallocate (self%center)
       if (allocated(self%width)) deallocate (self%width)
-      if (associated(self%left)) nullify (self%left)
-      if (associated(self%right)) nullify (self%right)
+      if (allocated(self%left)) deallocate (self%left)
+      if (allocated(self%right)) deallocate (self%right)
       self%ncells = 0
       self%scale = ""
 

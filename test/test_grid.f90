@@ -22,7 +22,8 @@ contains
                   new_unittest("linear", test_linear), &
                   new_unittest("log", test_log), &
                   new_unittest("geometric", test_geometric), &
-                  new_unittest("bilinear", test_bilinear) &
+                  new_unittest("bilinear", test_bilinear), &
+                  new_unittest("copy is independent", test_copy) &
                   ]
 
    end subroutine
@@ -159,5 +160,30 @@ contains
       if (allocated(error)) return
 
    end subroutine test_bilinear
+
+   subroutine test_copy(error)
+   !! Regression test: a copy of a grid must not depend on the original.
+      type(error_type), allocatable, intent(out) :: error
+      type(grid1) :: g1, g2
+      integer, parameter :: nc = 10
+
+      call g1%linear(1.0_dp, 2.0_dp, nc)
+      g2 = g1
+
+      ! Re-initialize the original with a different grid
+      call g1%linear(10.0_dp, 30.0_dp, 2*nc)
+
+      ! The copy must still be consistent with its own edges
+      call check(error, g2%ncells, nc)
+      if (allocated(error)) return
+      call check(error, g2%left, g2%edges(0:nc - 1))
+      if (allocated(error)) return
+      call check(error, g2%right, g2%edges(1:nc))
+      if (allocated(error)) return
+      call check(error, g2%left(1), 1.0_dp, rel=.true., thr=rtol)
+      if (allocated(error)) return
+      call check(error, g2%right(nc), 2.0_dp, rel=.true., thr=rtol)
+
+   end subroutine test_copy
 
 end module test_grid
