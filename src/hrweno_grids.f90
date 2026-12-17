@@ -31,7 +31,6 @@ module hrweno_grids
       procedure, pass(self) :: bilinear => grid1_bilinear
       procedure, pass(self) :: log => grid1_log
       procedure, pass(self) :: geometric => grid1_geometric
-      procedure, pass(self), private :: clear => grid1_clear
       procedure, pass(self), private :: compute => grid1_compute
    end type grid1
 
@@ -67,9 +66,6 @@ contains
       if (ncells < 1) then
          error stop "Invalid input 'ncells'. Valid range: ncells > 1."
       end if
-
-      ! Clear grid, if we are trying to reallocate
-      call self%clear
 
       ! Compute mesh
       rx = (xmax - xmin)/ncells
@@ -163,9 +159,6 @@ contains
          error stop "Invalid input 'ncells'. Valid range: ncells > 1."
       end if
 
-      ! Clear grid, if we are trying to reallocate
-      call self%clear
-
       ! Compute mesh
       rx = (log(xmax/xmin))/ncells
       do i = 0, ncells
@@ -214,9 +207,6 @@ contains
          error stop "Invalid input 'ncells'. Valid range: ncells > 1"
       end if
 
-      ! Clear grid, if we are trying to reallocate
-      call self%clear
-
       ! Compute mesh
       a = (xmax - xmin)/(ratio**ncells - 1.0_dp)
       do i = 0, ncells
@@ -251,22 +241,5 @@ contains
       end if
 
    end subroutine grid1_compute
-
-   pure subroutine grid1_clear(self)
-   !! Clear grid object.
-      class(grid1), intent(inout) :: self
-        !! object
-
-      ! Reset all variables
-      if (allocated(self%name)) deallocate (self%name)
-      if (allocated(self%edges)) deallocate (self%edges)
-      if (allocated(self%center)) deallocate (self%center)
-      if (allocated(self%width)) deallocate (self%width)
-      if (allocated(self%left)) deallocate (self%left)
-      if (allocated(self%right)) deallocate (self%right)
-      self%ncells = 0
-      self%scale = ""
-
-   end subroutine grid1_clear
 
 end module hrweno_grids

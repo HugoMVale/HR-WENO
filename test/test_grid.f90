@@ -23,7 +23,8 @@ contains
                   new_unittest("log", test_log), &
                   new_unittest("geometric", test_geometric), &
                   new_unittest("bilinear", test_bilinear), &
-                  new_unittest("copy is independent", test_copy) &
+                  new_unittest("copy is independent", test_copy), &
+                  new_unittest("reinit with another grid type", test_reinit) &
                   ]
 
    end subroutine
@@ -185,5 +186,44 @@ contains
       call check(error, g2%right(nc), 2.0_dp, rel=.true., thr=rtol)
 
    end subroutine test_copy
+
+   subroutine test_reinit(error)
+   !! Regression test: re-initializing a grid with another type leaves no trace of the old one.
+      type(error_type), allocatable, intent(out) :: error
+      type(grid1) :: g, ref
+      integer, parameter :: nc = 10
+
+      ! linear -> bilinear
+      call g%linear(0.0_dp, 5.0_dp, 3*nc, name="old")
+      call g%bilinear(1.0_dp, 2.0_dp, 4.0_dp, [nc, 2*nc], name="new")
+      call ref%bilinear(1.0_dp, 2.0_dp, 4.0_dp, [nc, 2*nc], name="new")
+      call check_same(error, g, ref)
+      if (allocated(error)) return
+
+      ! bilinear -> log (no name given: must reset to "")
+      call g%log(1.0_dp, 1e3_dp, nc)
+      call ref%log(1.0_dp, 1e3_dp, nc)
+      call check_same(error, g, ref)
+
+   end subroutine test_reinit
+
+   subroutine check_same(error, g, ref)
+      type(error_type), allocatable, intent(out) :: error
+      type(grid1), intent(in) :: g, ref
+
+      call check(error, g%scale, ref%scale)
+      if (allocated(error)) return
+      call check(error, g%name, ref%name)
+      if (allocated(error)) return
+      call check(error, g%ncells, ref%ncells)
+      if (allocated(error)) return
+      call check(error, size(g%edges), size(ref%edges))
+      if (allocated(error)) return
+      call check(error, size(g%left) + size(g%right) + size(g%center) + size(g%width), &
+                 4*ref%ncells)
+      if (allocated(error)) return
+      call check(error, maxval(abs(g%edges - ref%edges)), 0.0_dp, thr=0.0_dp)
+
+   end subroutine check_same
 
 end module test_grid
