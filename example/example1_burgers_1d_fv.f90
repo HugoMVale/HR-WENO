@@ -19,8 +19,7 @@ program example1_burgers_1d_fv
 !!  In this particular example, we use the 3rd order 'rktvd' ode solver (we could equally well
 !! employ the 'mstvd' solver). The reconstruction is done with the 5th order WENO scheme; to
 !! try other orders, we can change the parameter 'k'.
-   use, intrinsic :: iso_fortran_env, only: stderr => error_unit, stdout => output_unit
-   use hrweno_kinds, only: rk
+   use iso_fortran_env, only: dp => real64, stderr => error_unit, stdout => output_unit
    use hrweno_tvdode, only: rktvd
    use hrweno_weno, only: weno
    use hrweno_fluxes, only: godunov, lax_friedrichs
@@ -28,8 +27,8 @@ program example1_burgers_1d_fv
    implicit none
 
    integer, parameter :: nc = 100
-   real(rk) :: u(nc)
-   real(rk) :: dt, time, time_out, time_start, time_end
+   real(dp) :: u(nc)
+   real(dp) :: dt, time, time_out, time_start, time_end
    integer :: num_time_points, ii
    type(grid1) :: gx
    type(weno) :: myweno
@@ -37,10 +36,10 @@ program example1_burgers_1d_fv
 
    ! Define the spatial grid
    ! In this example, we use a linear grid, but any smooth grid can be used
-   call gx%linear(xmin=-5.0_rk, xmax=5.0_rk, ncells=nc)
+   call gx%linear(xmin=-5.0_dp, xmax=5.0_dp, ncells=nc)
 
    ! Init weno object
-   myweno = weno(ncells=nc, k=3, eps=1e-6_rk)
+   myweno = weno(ncells=nc, k=3, eps=1e-6_dp)
 
    ! Open file where results will be stored
    call output(1)
@@ -51,9 +50,9 @@ program example1_burgers_1d_fv
    ! Call ODE time solver
    ode = rktvd(rhs, nc, order=3)
 
-   time_start = 0.0_rk
-   time_end = 12.0_rk
-   dt = 1e-2_rk
+   time_start = 0.0_dp
+   time_end = 12.0_dp
+   dt = 1e-2_dp
 
    time = time_start
    num_time_points = 100
@@ -78,14 +77,14 @@ contains
    !! discontinuities, \( u_{i+1/2}^+ \neq u_{(i+1)+1/2}^- \). Second, we use a suitable flux
    !! method (e.g., Godunov, Lax-Friedrichs) to compute the flux from the reconstructed
    !! 'u' values.
-      real(rk), intent(in) :: t
+      real(dp), intent(in) :: t
          !! time variable
-      real(rk), intent(in) :: v(:)
+      real(dp), intent(in) :: v(:)
          !! vector(N) with v(x,t) values
-      real(rk), intent(out) :: vdot(:)
+      real(dp), intent(out) :: vdot(:)
          !! vector(N) with v'(x,t) values
 
-      real(rk) :: fedges(0:nc), vl(nc), vr(nc)
+      real(dp) :: fedges(0:nc), vl(nc), vr(nc)
       integer :: i
 
       ! Get reconstructed values at cell boundaries
@@ -94,7 +93,7 @@ contains
       ! Fluxes at interior cell boundaries
       ! One can use the Lax-Friedrichs or the Godunov method
       do concurrent(i=1:nc - 1)
-         !fedges(i) = lax_friedrichs(flux, vr(i), vl(i+1), gx%r(i), t, alpha = 1.0_rk)
+         !fedges(i) = lax_friedrichs(flux, vr(i), vl(i+1), gx%r(i), t, alpha = 1.0_dp)
          fedges(i) = godunov(flux, vr(i), vl(i + 1), [gx%right(i)], t)
       end do
 
@@ -107,24 +106,24 @@ contains
 
    end subroutine rhs
 
-   pure real(rk) function flux(v, x, t)
+   pure real(dp) function flux(v, x, t)
    !! Flux function. Here we define the flux corresponding to Burger's equation.
-      real(rk), intent(in) :: v
+      real(dp), intent(in) :: v
          !! function v(x,t)
-      real(rk), intent(in) :: x(:)
+      real(dp), intent(in) :: x(:)
          !! spatial variable
-      real(rk), intent(in) :: t
+      real(dp), intent(in) :: t
          !! time variable
 
       flux = (v**2)/2
 
    end function flux
 
-   elemental real(rk) function ic(x)
+   elemental real(dp) function ic(x)
    !! Initial condition. Here we used a limited linear profile.
-      real(rk), intent(in) :: x
+      real(dp), intent(in) :: x
          !! spatial variable
-      real(rk), parameter :: xa = -4.0_rk, xb = 2.0_rk, va = 1.0_rk, vb = -0.5_rk
+      real(dp), parameter :: xa = -4.0_dp, xb = 2.0_dp, va = 1.0_dp, vb = -0.5_dp
 
       ic = va + (vb - va)/(xb - xa)*(x - xa)
       ic = max(min(ic, va), vb)
@@ -136,7 +135,7 @@ contains
       integer, intent(in) :: action
          !! parameter to select output action
       character(*), parameter :: folder = "output/example1/"
-      real(rk), save :: cpu_start = 0.0_rk, cpu_end = 0.0_rk
+      real(dp), save :: cpu_start = 0.0_dp, cpu_end = 0.0_dp
       integer, save :: funit_x = 0, funit_u = 0
       integer :: i
 
@@ -180,7 +179,7 @@ contains
          close (funit_x)
          close (funit_u)
          call cpu_time(cpu_end)
-         write (stdout, '(1x, a, 1x, f6.1)') "Elapsed time (ms) :", 1e3_rk*(cpu_end - cpu_start)
+         write (stdout, '(1x, a, 1x, f6.1)') "Elapsed time (ms) :", 1e3_dp*(cpu_end - cpu_start)
 
       end select
 

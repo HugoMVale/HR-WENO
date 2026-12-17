@@ -1,7 +1,6 @@
 module test_grid
     !! Test for module 'grid' using test-drive.
-   use, intrinsic :: iso_fortran_env, only: stderr => error_unit
-   use hrweno_kinds, only: rk
+   use iso_fortran_env, only: dp => real64, stderr => error_unit
    use hrweno_grids, only: grid1
    use testdrive, only: new_unittest, unittest_type, error_type, check
    implicit none
@@ -10,7 +9,7 @@ module test_grid
    public :: collect_tests_grid
 
    logical, parameter :: verbose = .false.
-   real(rk), parameter :: rtol = 1e-5_rk
+   real(dp), parameter :: rtol = 1e-5_dp
 
 contains
 
@@ -31,12 +30,12 @@ contains
    subroutine test_linear(error)
       type(error_type), allocatable, intent(out) :: error
       type(grid1) :: gx
-      real(rk) :: xmin, xmax
+      real(dp) :: xmin, xmax
       integer :: nc
 
       ! General settings
-      xmin = 1.0_rk
-      xmax = 1e3_rk
+      xmin = 1.0_dp
+      xmax = 1e3_dp
       nc = 10**6
 
       ! Make grid
@@ -63,12 +62,12 @@ contains
    subroutine test_log(error)
       type(error_type), allocatable, intent(out) :: error
       type(grid1) :: gx
-      real(rk) :: xmin, xmax
+      real(dp) :: xmin, xmax
       integer :: nc
 
       ! General settings
-      xmin = 1e-1_rk
-      xmax = 1e3_rk
+      xmin = 1e-1_dp
+      xmax = 1e3_dp
       nc = 10**4
 
       ! Make grid
@@ -95,13 +94,13 @@ contains
    subroutine test_geometric(error)
       type(error_type), allocatable, intent(out) :: error
       type(grid1) :: gx
-      real(rk) :: xmin, xmax, ratio
+      real(dp) :: xmin, xmax, ratio
       integer :: nc
 
       ! General settings
-      xmin = 1e1_rk
-      xmax = 1e3_rk
-      ratio = 1.1_rk
+      xmin = 1e1_dp
+      xmax = 1e3_dp
+      ratio = 1.1_dp
       nc = 10**2
 
       ! Make grid
@@ -128,13 +127,13 @@ contains
    subroutine test_bilinear(error)
       type(error_type), allocatable, intent(out) :: error
       type(grid1) :: gx
-      real(rk) :: xmin, xcross, xmax
+      real(dp) :: xmin, xcross, xmax
       integer :: nc(2), ncsum
 
       ! General settings
-      xmin = 0.0_rk
-      xcross = 1e1_rk
-      xmax = 1e3_rk
+      xmin = 0.0_dp
+      xcross = 1e1_dp
+      xmax = 1e3_dp
       nc = [124, 365]
       ncsum = sum(nc)
 

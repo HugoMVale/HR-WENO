@@ -2,7 +2,7 @@ module hrweno_grids
 !!   This module implements a convenience 1D grid class. The module is mostly indented to help
 !! write the examples. The WENO schemes themselves are completely independent from this module,
 !! so that they can be used anywhere.
-   use hrweno_kinds, only: rk
+   use hrweno_kinds, only: dp
    implicit none
    private
 
@@ -16,15 +16,15 @@ module hrweno_grids
         !! scale type
       integer :: ncells
         !! number of cells
-      real(rk), allocatable :: edges(:)
+      real(dp), allocatable :: edges(:)
         !! vector(0:ncells) of cell edges
-      real(rk), allocatable :: center(:)
+      real(dp), allocatable :: center(:)
         !! vector(ncells) of cell centers, \( x_i \)
-      real(rk), allocatable :: width(:)
+      real(dp), allocatable :: width(:)
         !! vector(ncells) of cell widths,  \( x_{i+1/2} - x_{i-1/2} \)
-      real(rk), dimension(:), pointer :: left => null()
+      real(dp), dimension(:), pointer :: left => null()
         !! vector(ncells) of left cell boundaries, \( x_{i-1/2} \)
-      real(rk), dimension(:), pointer :: right => null()
+      real(dp), dimension(:), pointer :: right => null()
         !! vector(ncells) of right cell boundaries, \( x_{i+1/2} \)
    contains
       procedure, pass(self) :: linear => grid1_linear
@@ -48,16 +48,16 @@ contains
     !!
       class(grid1), intent(inout) :: self
         !! object
-      real(rk), intent(in) :: xmin
+      real(dp), intent(in) :: xmin
         !! lower boundary of grid domain
-      real(rk), intent(in) :: xmax
+      real(dp), intent(in) :: xmax
         !! upper boundary of grid domain
       integer, intent(in) :: ncells
         !! number of grid cells
       character(*), intent(in), optional :: name
         !! grid name (default="")
 
-      real(rk) :: xedges(0:ncells), rx
+      real(dp) :: xedges(0:ncells), rx
       integer :: i
 
       ! Check input
@@ -93,18 +93,18 @@ contains
     !!
       class(grid1), intent(inout) :: self
         !! object
-      real(rk), intent(in) :: xmin
+      real(dp), intent(in) :: xmin
         !! lower boundary of grid domain
-      real(rk), intent(in) :: xcross
+      real(dp), intent(in) :: xcross
         !! cross-over boundary of grid domain
-      real(rk), intent(in) :: xmax
+      real(dp), intent(in) :: xmax
         !! upper boundary of grid domain
       integer, intent(in) :: ncells(2)
         !! number of grid cells in range [xmin, xcross] and [xcross, xmax]
       character(*), intent(in), optional :: name
         !! grid name (default="")
 
-      real(rk) :: xedges(0:sum(ncells)), rx
+      real(dp) :: xedges(0:sum(ncells)), rx
       integer :: i
 
       if (xcross <= xmin) then
@@ -140,20 +140,20 @@ contains
    !!
       class(grid1), intent(inout) :: self
         !! object
-      real(rk), intent(in) :: xmin
+      real(dp), intent(in) :: xmin
         !! lower boundary of grid domain (xmin>0)
-      real(rk), intent(in) :: xmax
+      real(dp), intent(in) :: xmax
         !! upper boundary of grid domain
       integer, intent(in) :: ncells
         !! number of grid cells
       character(*), intent(in), optional :: name
         !! grid name (default="")
 
-      real(rk) :: xedges(0:ncells), rx
+      real(dp) :: xedges(0:ncells), rx
       integer :: i
 
       ! Check input
-      if (xmin <= 0.0_rk) then
+      if (xmin <= 0.0_dp) then
          error stop "Invalid input 'xmin'. Valid range: xmin > 0."
       end if
       if (.not. (xmax > xmin)) then
@@ -189,25 +189,25 @@ contains
     !!
       class(grid1), intent(inout) :: self
         !! object
-      real(rk), intent(in) :: xmin
+      real(dp), intent(in) :: xmin
         !! lower boundary of grid domain
-      real(rk), intent(in) :: xmax
+      real(dp), intent(in) :: xmax
         !! upper boundary of grid domain
-      real(rk), intent(in) :: ratio
+      real(dp), intent(in) :: ratio
         !! constant ratio \(R\) of geometric grid (R>0)
       integer, intent(in) :: ncells
         !! number of grid cells
       character(*), intent(in), optional :: name
         !! grid name (default="")
 
-      real(rk) :: xedges(0:ncells), a
+      real(dp) :: xedges(0:ncells), a
       integer :: i
 
       ! Check input
       if (xmax <= xmin) then
          error stop "Invalid input 'xmin', 'xmax'. Valid range: xmax > xmin"
       end if
-      if (ratio <= 0.0_rk) then
+      if (ratio <= 0.0_dp) then
          error stop "Invalid input 'ratio'. Valid range: ratio > 0"
       end if
       if (ncells < 1) then
@@ -218,7 +218,7 @@ contains
       call self%clear
 
       ! Compute mesh
-      a = (xmax - xmin)/(ratio**ncells - 1.0_rk)
+      a = (xmax - xmin)/(ratio**ncells - 1.0_dp)
       do concurrent(i=0:ncells)
          xedges(i) = xmin + a*(ratio**i - 1)
       end do
@@ -232,7 +232,7 @@ contains
    !! Auxiliar procedure to compute/assign grid components.
       class(grid1), intent(inout), target :: self
         !! object
-      real(rk), intent(in) :: xedges(0:)
+      real(dp), intent(in) :: xedges(0:)
         !! grid edges
       character(*), intent(in), optional :: name
         !! grid name (default="")

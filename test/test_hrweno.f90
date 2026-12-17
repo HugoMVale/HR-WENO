@@ -1,7 +1,6 @@
 module test_hrweno
 !! Test for module 'hrweno' using test-drive.
-   use, intrinsic :: iso_fortran_env, only: stderr => error_unit
-   use hrweno_kinds, only: rk
+   use iso_fortran_env, only: dp => real64, stderr => error_unit
    use hrweno_weno, only: weno, c1, c2, c3
    use testdrive, only: new_unittest, unittest_type, error_type, check
    implicit none
@@ -30,15 +29,15 @@ contains
       type(error_type), allocatable, intent(out) :: error
       type(weno) :: myweno
       integer, parameter :: nc = 30
-      real(rk) :: atol, v(nc), vl(nc), vr(nc)
+      real(dp) :: atol, v(nc), vl(nc), vr(nc)
       integer :: i, k
 
       ! Run check for each order
-      atol = 1e-6_rk
+      atol = 1e-6_dp
       do k = 1, 3
 
          ! Init weno object
-         myweno = weno(nc, k, eps=1e-6_rk)
+         myweno = weno(nc, k, eps=1e-6_dp)
 
          ! Set cell average value
          ! Just a reactangular pulse __|¯¯|__
@@ -70,24 +69,24 @@ contains
       type(error_type), allocatable, intent(out) :: error
       type(weno) :: myweno
       integer, parameter :: nc = 30
-      real(rk) :: xedges(0:nc)
-      real(rk), allocatable :: cref(:, :)
-      real(rk) :: rtol, xmin, xmax
+      real(dp) :: xedges(0:nc)
+      real(dp), allocatable :: cref(:, :)
+      real(dp) :: rtol, xmin, xmax
       integer :: i, k
 
       ! Allocate and define an abritrary uniform grid
-      xmin = 0.0_rk
-      xmax = 3.0_rk
+      xmin = 0.0_dp
+      xmax = 3.0_dp
       do i = 0, nc
          xedges(i) = xmin + (xmax - xmin)*i/nc
       end do
 
       ! Run check for each order
-      rtol = 1e-5_rk
+      rtol = 1e-5_dp
       do k = 1, 3
 
          ! Init weno object
-         myweno = weno(nc, k, eps=1e-6_rk, xedges=xedges)
+         myweno = weno(nc, k, eps=1e-6_dp, xedges=xedges)
 
          ! Get reference solution
          if (allocated(cref)) deallocate (cref)
@@ -115,20 +114,20 @@ contains
       type(error_type), allocatable, intent(out) :: error
       type(weno) :: myweno
       integer, parameter :: nc = 30
-      real(rk) :: v(nc), vl(nc), vr(nc), xedges(0:nc)
-      real(rk) :: atol, xmin, xmax
+      real(dp) :: v(nc), vl(nc), vr(nc), xedges(0:nc)
+      real(dp) :: atol, xmin, xmax
       integer :: i, k
 
       ! Allocate and define an abritrary non-uniform grid
-      xmin = 0.0_rk
-      xmax = 1.0_rk
+      xmin = 0.0_dp
+      xmax = 1.0_dp
       do i = 0, nc
          xedges(i) = xmin + (xmax - xmin)*i/nc
       end do
       xedges = xedges**3
 
       ! Run check for each order
-      atol = 1e-6_rk
+      atol = 1e-6_dp
       do k = 1, 3
 
          ! Init weno object

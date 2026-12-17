@@ -13,7 +13,7 @@
 
 !> Driver for unit testing
 program tester
-   use, intrinsic :: iso_fortran_env, only: error_unit
+   use iso_fortran_env, only: error_unit
    use testdrive, only: run_testsuite, new_testsuite, testsuite_type, &
      & select_suite, run_selected, get_argument
    use test_tvdode, only: collect_tests_tvdode

@@ -4,7 +4,7 @@ module hrweno_tvdode
 !! with a TVD spacial discretization, if the time discretization is done by a non-TVD method,
 !! the result may be oscillatory.
 !!   Source: ICASE 97-65 by Shu, 1997.
-   use hrweno_kinds, only: rk
+   use hrweno_kinds, only: dp
    implicit none
    private
 
@@ -26,8 +26,8 @@ module hrweno_tvdode
          !! 2 subsequent call for a problem.
       character(:), allocatable:: msg
          !! error message
-      real(rk), allocatable, private :: ui(:)
-      real(rk), allocatable, private :: udot(:)
+      real(dp), allocatable, private :: ui(:)
+      real(dp), allocatable, private :: udot(:)
    contains
       procedure, pass(self) :: error_msg
    end type tvdode
@@ -40,8 +40,8 @@ module hrweno_tvdode
 
    type, extends(tvdode) :: mstvd
    !! Multi-step TVD ODE solver class.
-      real(rk), allocatable, private :: uold(:, :)
-      real(rk), allocatable, private :: udotold(:, :)
+      real(dp), allocatable, private :: uold(:, :)
+      real(dp), allocatable, private :: udotold(:, :)
    contains
       procedure, pass(self) :: integrate => mstvd_integrate
    end type mstvd
@@ -49,9 +49,9 @@ module hrweno_tvdode
    abstract interface
       subroutine integrand(t, u, udot)
       !!  Integrand for `tvdode` class
-         import :: rk
-         real(rk), intent(in) :: t, u(:)
-         real(rk), intent(out) :: udot(:)
+         import :: dp
+         real(dp), intent(in) :: t, u(:)
+         real(dp), intent(out) :: udot(:)
       end subroutine
    end interface
 
@@ -106,13 +106,13 @@ contains
    !! - Adjust dt in final step to avoid overshoting tout by some fraction of dt.
       class(rktvd), intent(inout) :: self
          !! object
-      real(rk), intent(inout) :: u(:)
+      real(dp), intent(inout) :: u(:)
          !! vector(neq) with the variables to integrate \( u(t) \)
-      real(rk), intent(inout) :: t
+      real(dp), intent(inout) :: t
          !! time; on return it will be the current value of \(t\) (close to tout)
-      real(rk), intent(in) :: tout
+      real(dp), intent(in) :: tout
          !! time where next output is desired
-      real(rk), intent(in) :: dt
+      real(dp), intent(in) :: dt
          !! time step
       integer, intent(in), optional :: itask
          !! flag indicating the task to be performed:
@@ -212,13 +212,13 @@ contains
    !! of the 2nd order RK method. Thus, there is no reason to implement it.
       class(mstvd), intent(inout) :: self
          !! object
-      real(rk), intent(inout) :: u(:)
+      real(dp), intent(inout) :: u(:)
          !! vector(neq) with the variables to integrate \( u(t) \)
-      real(rk), intent(inout) :: t
+      real(dp), intent(inout) :: t
          !! time; on return it will be the current value of \(t\) (close to tout)
-      real(rk), intent(in) :: tout
+      real(dp), intent(in) :: tout
          !! time where next output is desired
-      real(rk), intent(in) :: dt
+      real(dp), intent(in) :: dt
          !! time step
 
       type(rktvd) :: ode_start
@@ -272,14 +272,14 @@ contains
 
    pure logical function is_done(t, tout, dt)
     !! Aux function to check if the integration is finished.
-      real(rk), intent(in) :: t
+      real(dp), intent(in) :: t
         !! current time
-      real(rk), intent(in) :: tout
+      real(dp), intent(in) :: tout
         !! time where next output is desired
-      real(rk), intent(in) :: dt
+      real(dp), intent(in) :: dt
         !! time step
 
-      is_done = (t - tout)*sign(1.0_rk, dt) > 0.0_rk
+      is_done = (t - tout)*sign(1.0_dp, dt) > 0.0_dp
 
    end function is_done
 

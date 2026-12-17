@@ -2,22 +2,22 @@ module hrweno_weno
 !!   This module contains a collection of high-resolution weighted essentially non-oscillatory
 !! (WENO) schemes for *arbitrary* (uniform or non-uniform) finite volume/difference methods.
 !!   Source: ICASE 97-65 by Shu, 1997.
-   use hrweno_kinds, only: rk
+   use hrweno_kinds, only: dp
    implicit none
    private
 
    public :: weno, c1, c2, c3
 
    !> Parameter arrays for WENO methods
-   real(rk), parameter :: d1(0:0) = 1.0_rk, &
-                          d2(0:1) = [2.0_rk/3, 1.0_rk/3], &
-                          d3(0:2) = [0.3_rk, 0.6_rk, 0.1_rk]
-   real(rk), parameter :: &
-      c1(0:0, -1:0) = reshape([1.0_rk, 1.0_rk], [1, 2], order=[1, 2]), &
-      c2(0:1, -1:1) = reshape([3.0_rk/2, -1.0_rk/2, 1.0_rk/2, 1.0_rk/2, -1.0_rk/2, 3.0_rk/2], &
+   real(dp), parameter :: d1(0:0) = 1.0_dp, &
+                          d2(0:1) = [2.0_dp/3, 1.0_dp/3], &
+                          d3(0:2) = [0.3_dp, 0.6_dp, 0.1_dp]
+   real(dp), parameter :: &
+      c1(0:0, -1:0) = reshape([1.0_dp, 1.0_dp], [1, 2], order=[1, 2]), &
+      c2(0:1, -1:1) = reshape([3.0_dp/2, -1.0_dp/2, 1.0_dp/2, 1.0_dp/2, -1.0_dp/2, 3.0_dp/2], &
                               [2, 3], order=[1, 2]), &
-      c3(0:2, -1:2) = reshape([11.0_rk/6, -7.0_rk/6, 1.0_rk/3, 1.0_rk/3, 5.0_rk/6, -1.0_rk/6, &
-                               -1.0_rk/6, 5.0_rk/6, 1.0_rk/3, 1.0_rk/3, -7.0_rk/6, 11.0_rk/6], &
+      c3(0:2, -1:2) = reshape([11.0_dp/6, -7.0_dp/6, 1.0_dp/3, 1.0_dp/3, 5.0_dp/6, -1.0_dp/6, &
+                               -1.0_dp/6, 5.0_dp/6, 1.0_dp/3, 1.0_dp/3, -7.0_dp/6, 11.0_dp/6], &
                               [3, 4], order=[1, 2])
 
    type :: weno
@@ -30,15 +30,15 @@ module hrweno_weno
          !! number of cells
       integer :: k = 3
          !! order of reconstruction within the cell (k = 1, 2 or 3)
-      real(rk) :: eps = 1e-6_rk
+      real(dp) :: eps = 1e-6_dp
          !! numerical smoothing factor
-      real(rk), allocatable, private :: d(:)
+      real(dp), allocatable, private :: d(:)
          !! array of constants
-      real(rk), allocatable, private :: c(:, :)
+      real(dp), allocatable, private :: c(:, :)
          !! array of constants for uniform grid
       logical, private :: uniform_grid
          !! flag for uniform grid
-      real(rk), allocatable :: cnu(:, :, :)
+      real(dp), allocatable :: cnu(:, :, :)
          !! array of constants for a non-uniform grid
    contains
       procedure, pass(self) :: reconstruct => weno_reconstruct
@@ -61,9 +61,9 @@ contains
       integer, intent(in), optional :: k
          !! (2k - 1) is the order of reconstruction within the cell (1 <= k <= 3). By default,
          !! k = 3, i.e. 5th order reconstruction.
-      real(rk), intent(in), optional :: eps
+      real(dp), intent(in), optional :: eps
          !! numerical smoothing factor (default=1e-6)
-      real(rk), intent(in), optional :: xedges(0:)
+      real(dp), intent(in), optional :: xedges(0:)
          !! vector(0:ncells) of cell edges;
          !! xedges(i) is the value of x at the right boundary of cell i, \( x_{i+1/2} \);
          !! xedges(i-1) is the value of x at the left boundary of cell i, \( x_{i-1/2} \).
@@ -88,7 +88,7 @@ contains
       end if
 
       if (present(eps)) then
-         if (eps > epsilon(1.0_rk)) then
+         if (eps > epsilon(1.0_dp)) then
             self%eps = eps
          else
             self%msg = "Invalid input 'eps'. Valid range: eps > epsilon."
@@ -151,16 +151,16 @@ contains
    !! maximum performance for multi-dimensional problems.
       class(weno), intent(in) :: self
          !! object
-      real(rk), intent(in) :: v(:)
+      real(dp), intent(in) :: v(:)
          !! vector(ncells) of *average* cell values (if finite volume)
-      real(rk), intent(out) :: vl(:)
+      real(dp), intent(out) :: vl(:)
          !! vector(ncells) of reconstructed v at left boundary of cell i, \(v_{i-1/2}^+\)
-      real(rk), intent(out) :: vr(:)
+      real(dp), intent(out) :: vr(:)
          !! vector(ncells) of reconstructed v at right boundary of cell i, \(v_{i+1/2}^-\)
 
-      real(rk), dimension(0:self%k - 1) :: vlr, vrr, w, wtilde, alfa, alfatilde, beta
-      real(rk), dimension(0:self%k - 1, -1:self%k - 1) :: ci
-      real(rk), dimension(1 - (self%k - 1):self%ncells + (self%k - 1)) :: vext
+      real(dp), dimension(0:self%k - 1) :: vlr, vrr, w, wtilde, alfa, alfatilde, beta
+      real(dp), dimension(0:self%k - 1, -1:self%k - 1) :: ci
+      real(dp), dimension(1 - (self%k - 1):self%ncells + (self%k - 1)) :: vext
       integer :: i, r
 
       ! Algorithm
@@ -183,7 +183,7 @@ contains
             select case (k)
 
             case (1)
-               beta(0) = 0.0_rk
+               beta(0) = 0.0_dp
 
             ! Equation 2.62
             case (2)
@@ -192,14 +192,14 @@ contains
 
             ! Equation 2.63
             case (3)
-               beta(0) = 13.0_rk/12*(vext(i) - 2*vext(i + 1) + vext(i + 2))**2 &
-                         + 1.0_rk/4*(3*vext(i) - 4*vext(i + 1) + vext(i + 2))**2
+               beta(0) = 13.0_dp/12*(vext(i) - 2*vext(i + 1) + vext(i + 2))**2 &
+                         + 1.0_dp/4*(3*vext(i) - 4*vext(i + 1) + vext(i + 2))**2
 
-               beta(1) = 13.0_rk/12*(vext(i - 1) - 2*vext(i) + vext(i + 1))**2 &
-                         + 1.0_rk/4*(vext(i - 1) - vext(i + 1))**2
+               beta(1) = 13.0_dp/12*(vext(i - 1) - 2*vext(i) + vext(i + 1))**2 &
+                         + 1.0_dp/4*(vext(i - 1) - vext(i + 1))**2
 
-               beta(2) = 13.0_rk/12*(vext(i - 2) - 2*vext(i - 1) + vext(i))**2 &
-                         + 1.0_rk/4*(vext(i - 2) - 4*vext(i - 1) + 3*vext(i))**2
+               beta(2) = 13.0_dp/12*(vext(i - 2) - 2*vext(i - 1) + vext(i))**2 &
+                         + 1.0_dp/4*(vext(i - 2) - 4*vext(i - 1) + 3*vext(i))**2
 
             end select
 
@@ -228,12 +228,12 @@ contains
    !! optimizations.
       class(weno), intent(inout) :: self
          !! object
-      real(rk), intent(in) :: xedges(0:)
+      real(dp), intent(in) :: xedges(0:)
          !! vector(0:nc) of cell edges
 
-      real(rk) :: prod1, prod2, sum1, sum2, dx
-      real(rk), target :: xext(0 - (self%k + 1):self%ncells + (self%k + 1))
-      real(rk), dimension(:), pointer :: xl, xr
+      real(dp) :: prod1, prod2, sum1, sum2, dx
+      real(dp), target :: xext(0 - (self%k + 1):self%ncells + (self%k + 1))
+      real(dp), dimension(:), pointer :: xl, xr
       integer :: i, j, l, ng, m, q, r
 
       associate (k => self%k, nc => self%ncells, cnu => self%cnu)
@@ -262,21 +262,21 @@ contains
          ! Equation 2.20, page 6.
          do concurrent(i=1:nc, r=-1:k - 1, j=0:k - 1)
 
-            sum2 = 0.0_rk
+            sum2 = 0.0_dp
             do m = j + 1, k
 
-               prod2 = 1.0_rk
+               prod2 = 1.0_dp
                do l = 0, k
                   if (l == m) cycle
                   prod2 = prod2*(xl(i - r + m) - xl(i - r + l))
                end do
 
-               sum1 = 0.0_rk
+               sum1 = 0.0_dp
                do l = 0, k
 
                   if (l == m) cycle
 
-                  prod1 = 1.0_rk
+                  prod1 = 1.0_dp
                   do q = 0, k
                      if (q == m .or. q == l) cycle
                      prod1 = prod1*(xr(i) - xl(i - r + q))

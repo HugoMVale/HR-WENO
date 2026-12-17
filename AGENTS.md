@@ -38,7 +38,7 @@ API docs: `ford ./api-doc-ford.md` (output in `_site/`, generated, do not edit).
 ## Code conventions
 
 - Lower-case free-form Fortran, 3-space indentation, `implicit none`, no implicit typing.
-- Real kind is `rk` from `hrweno_kinds`; never hard-code precision. Literals: `1.0_rk`.
+- Real kind is `dp` (double precision, `real64`) from `hrweno_kinds`; never hard-code precision. Literals: `1.0_dp`.
 - Modules are named `hrweno_*`; each is `private` by default with an explicit `public` list.
 - Public procedures are documented with FORD comments (`!!` after the declaration, `!!` for every argument, LaTeX in `\( \)`).
 - Prefer `pure` procedures. `weno%reconstruct` is performance-critical (called per step per dimension): avoid allocations and extra branching in it.

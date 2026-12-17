@@ -50,9 +50,9 @@ type(rktvd) :: ode
 ode = rktvd(rhs, neq=size(u), order=3)
 
 ! Integrate
-time_start = 0.0_rk
-time_end = 12.0_rk
-dt = 1e-2_rk
+time_start = 0.0_dp
+time_end = 12.0_dp
+dt = 1e-2_dp
 time = time_start
 num_time_points = 100
 do i = 0, num_time_points
@@ -71,7 +71,7 @@ use hrweno, only: weno
 type(weno) :: myweno
 ...
 ! Initialize weno object
-myweno = weno(ncells=100, k=3, eps=1e-6_rk)
+myweno = weno(ncells=100, k=3, eps=1e-6_dp)
    
 ! Get reconstructed values at cell boundaries
 call myweno%reconstruct(v, vl, vr)
