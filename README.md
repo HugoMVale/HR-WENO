@@ -1,6 +1,6 @@
 # HR-WENO (High-Resolution Weighted Essentially Non-Oscillatory)
 
-[![test](https://github.com/HugoMVale/HR-WENO/actions/workflows/test.yml/badge.svg)](https://github.com/HugoMVale/HR-WENO/actions)
+[![Test](https://github.com/HugoMVale/HR-WENO/actions/workflows/test.yml/badge.svg)](https://github.com/HugoMVale/HR-WENO/actions)
 [![codecov](https://codecov.io/gh/HugoMVale/HR-WENO/branch/main/graph/badge.svg?token=1XL5LQSO9P)](https://codecov.io/gh/HugoMVale/HR-WENO)
 [![Language](https://img.shields.io/badge/-Fortran-734f96?logo=fortran&logoColor=white)](https://github.com/topics/fortran)
 
