@@ -64,7 +64,7 @@ contains
          error stop "Invalid input 'xmin', 'xmax'. Valid range: xmax > xmin."
       end if
       if (ncells < 1) then
-         error stop "Invalid input 'ncells'. Valid range: ncells > 1."
+         error stop "Invalid input 'ncells'. Valid range: ncells >= 1."
       end if
 
       ! Compute mesh
@@ -156,7 +156,7 @@ contains
          error stop "Invalid input 'xmin', 'xmax'. Valid range: xmax > xmin."
       end if
       if (ncells < 1) then
-         error stop "Invalid input 'ncells'. Valid range: ncells > 1."
+         error stop "Invalid input 'ncells'. Valid range: ncells >= 1."
       end if
 
       ! Compute mesh
@@ -198,13 +198,13 @@ contains
 
       ! Check input
       if (xmax <= xmin) then
-         error stop "Invalid input 'xmin', 'xmax'. Valid range: xmax > xmin"
+         error stop "Invalid input 'xmin', 'xmax'. Valid range: xmax > xmin."
       end if
       if (ratio <= 0.0_dp) then
-         error stop "Invalid input 'ratio'. Valid range: ratio > 0"
+         error stop "Invalid input 'ratio'. Valid range: ratio > 0."
       end if
       if (ncells < 1) then
-         error stop "Invalid input 'ncells'. Valid range: ncells > 1"
+         error stop "Invalid input 'ncells'. Valid range: ncells >= 1."
       end if
 
       ! Compute mesh
