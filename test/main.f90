@@ -1,15 +1,9 @@
-! This file is part of test-drive.
-! SPDX-Identifier: Apache-2.0 OR MIT
+! SPDX-License-Identifier: MIT
 !
-! Licensed under either of Apache License, Version 2.0 or MIT license
-! at your option; you may not use this file except in compliance with
-! the License.
-!
-! Unless required by applicable law or agreed to in writing, software
-! distributed under the License is distributed on an "AS IS" BASIS,
-! WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-! See the License for the specific language governing permissions and
-! limitations under the License.
+! This file is derived from the test-drive driver template
+! (https://github.com/fortran-lang/test-drive), which is available under either the
+! Apache-2.0 or the MIT license, at the user's option. It is used here under the MIT
+! license, see LICENSE.md.
 
 !> Driver for unit testing
 program tester
