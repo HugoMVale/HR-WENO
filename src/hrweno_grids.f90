@@ -3,7 +3,6 @@ module hrweno_grids
 !! write the examples. The WENO schemes themselves are completely independent from this module,
 !! so that they can be used anywhere.
    use hrweno_kinds, only: rk
-   use stdlib_optval, only: optval
    implicit none
    private
 
@@ -79,7 +78,7 @@ contains
       end do
 
       self%scale = "linear"
-      call self%compute(xedges, optval(name, ""))
+      call self%compute(xedges, name)
 
    end subroutine grid1_linear
 
@@ -131,7 +130,7 @@ contains
       end do
 
       self%scale = "bilinear"
-      call self%compute(xedges, optval(name, ""))
+      call self%compute(xedges, name)
 
    end subroutine grid1_bilinear
 
@@ -175,7 +174,7 @@ contains
       xedges = exp(xedges)
 
       self%scale = "log"
-      call self%compute(xedges, optval(name, ""))
+      call self%compute(xedges, name)
 
    end subroutine grid1_log
 
@@ -225,7 +224,7 @@ contains
       end do
 
       self%scale = "geometric"
-      call self%compute(xedges, optval(name, ""))
+      call self%compute(xedges, name)
 
    end subroutine grid1_geometric
 
@@ -236,7 +235,7 @@ contains
       real(rk), intent(in) :: xedges(0:)
         !! grid edges
       character(*), intent(in), optional :: name
-        !! grid name
+        !! grid name (default="")
 
       ! Map values to grid object
       self%ncells = ubound(xedges, 1)
@@ -245,7 +244,11 @@ contains
       self%right => self%edges(1:self%ncells)
       self%center = (self%left + self%right)/2
       self%width = self%right - self%left
-      self%name = name
+      if (present(name)) then
+         self%name = name
+      else
+         self%name = ""
+      end if
 
    end subroutine grid1_compute
 

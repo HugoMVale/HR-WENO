@@ -18,7 +18,6 @@ program example_pbe_2d_fv
    use hrweno_weno, only: weno
    use hrweno_fluxes, only: godunov
    use hrweno_grids, only: grid1
-   use stdlib_strings, only: to_string
    ! use omp_lib
    implicit none
 
@@ -187,7 +186,7 @@ contains
          
          ! Write grid
          do concurrent(j=1:size(nc))
-            open (newunit=funit_x(j), file=folder//"x"//to_string(j)//".txt", &
+            open (newunit=funit_x(j), file=folder//"x"//itoa(j)//".txt", &
                   status="replace", action="write", position="rewind")
 
             write (funit_x(j), '(a5, 2(1x, a15))') "i", "x(i)", "dx(i)"
@@ -204,7 +203,7 @@ contains
 
          write (funit_u, '(a16)', advance="no") "t"
          do i = 1, size(u)
-            write (funit_u, '(1x, a16)', advance="no") "u("//to_string(i)//")"
+            write (funit_u, '(1x, a16)', advance="no") "u("//itoa(i)//")"
          end do
          write (funit_u, *) ""
 
@@ -250,6 +249,15 @@ contains
       if (present(res)) res = res_
 
    end subroutine
+
+   pure function itoa(i) result(s)
+   !! Convert integer to left-adjusted string.
+      integer, intent(in) :: i
+      character(:), allocatable :: s
+      character(range(i) + 2) :: buffer
+      write (buffer, '(i0)') i
+      s = trim(buffer)
+   end function itoa
 
 end program example_pbe_2d_fv
 

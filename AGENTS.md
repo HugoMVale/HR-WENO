@@ -10,7 +10,7 @@ The Fortran toolchain (`gfortran`, `fpm`) comes from the `fortran` micromamba en
 
 - Language: Fortran 2018, free-form (Python is used only for the plotting scripts in `example/`, which need numpy/matplotlib and are not part of the library or CI)
 - Build system: **fpm** only
-- Dependencies: `stdlib` (only `optval`); dev: `test-drive`
+- Dependencies: none; dev: `test-drive`
 
 ## Source layout
 

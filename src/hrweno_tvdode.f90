@@ -5,7 +5,6 @@ module hrweno_tvdode
 !! the result may be oscillatory.
 !!   Source: ICASE 97-65 by Shu, 1997.
    use hrweno_kinds, only: rk
-   use stdlib_optval, only: optval
    implicit none
    private
 
@@ -125,7 +124,8 @@ contains
       ! Check input conditions
       if (self%istate < 1) return
       if (is_done(t, tout, dt)) return
-      itask_ = optval(itask, 1)
+      itask_ = 1
+      if (present(itask)) itask_ = itask
 
       ! Algorthm selection
       associate (ui => self%ui, udot => self%udot)

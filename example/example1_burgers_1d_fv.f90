@@ -25,7 +25,6 @@ program example1_burgers_1d_fv
    use hrweno_weno, only: weno
    use hrweno_fluxes, only: godunov, lax_friedrichs
    use hrweno_grids, only: grid1
-   use stdlib_strings, only: to_string
    implicit none
 
    integer, parameter :: nc = 100
@@ -164,7 +163,7 @@ contains
 
          write (funit_u, '(a16)', advance="no") "t"
          do i = 1, nc
-            write (funit_u, '(1x, a16)', advance="no") "u("//to_string(i)//")"
+            write (funit_u, '(1x, a16)', advance="no") "u("//itoa(i)//")"
          end do
          write (funit_u, *) ""
 
@@ -186,5 +185,14 @@ contains
       end select
 
    end subroutine output
+
+   pure function itoa(i) result(s)
+   !! Convert integer to left-adjusted string.
+      integer, intent(in) :: i
+      character(:), allocatable :: s
+      character(range(i) + 2) :: buffer
+      write (buffer, '(i0)') i
+      s = trim(buffer)
+   end function itoa
 
 end program example1_burgers_1d_fv
