@@ -41,6 +41,7 @@ API docs: `ford ./api-doc-ford.md` (output in `_site/`, generated, do not edit).
 - Real kind is `dp` (double precision, `real64`) from `hrweno_kinds`; never hard-code precision. Literals: `1.0_dp`.
 - Modules are named `hrweno_*`; each is `private` by default with an explicit `public` list.
 - Public procedures are documented with FORD comments (`!!` after the declaration, `!!` for every argument, LaTeX in `\( \)`).
+- No `do concurrent` in `src/` (plain `do` loops); it is fine in tests and examples.
 - Prefer `pure` procedures. `weno%reconstruct` is performance-critical (called per step per dimension): avoid allocations and extra branching in it.
 - Error handling: `error stop` is **not** the intended mechanism; it is legacy and is to be replaced by a proper, recoverable scheme (design pending, ask before choosing one). Do not add new `error stop` calls for input validation in new code; if unavoidable, flag it in your summary.
 - Tests use test-drive; each module has a `test_*.f90` registered in `test/main.f90`. Every bug fix needs a regression test.

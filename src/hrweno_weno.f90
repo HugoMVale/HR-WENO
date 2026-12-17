@@ -171,11 +171,11 @@ contains
          vext(1:nc) = v
          vext(:0) = v(1)
          vext(nc + 1:) = v(nc)
-         do concurrent(i=1:nc)
+         do i = 1, nc
 
             ! Equations 2.10, 2.51
             if (.not. (self%uniform_grid)) ci = cnu(:, :, i)
-            do concurrent(r=0:k - 1)
+            do r = 0, k - 1
                vrr(r) = sum(ci(:, r)*vext(i - r:i - r + k - 1))
                vlr(r) = sum(ci(:, r - 1)*vext(i - r:i - r + k - 1))
             end do
@@ -260,38 +260,42 @@ contains
 
          ! Compute array of constants 'c' for each grid position
          ! Equation 2.20, page 6.
-         do concurrent(i=1:nc, r=-1:k - 1, j=0:k - 1)
+         do i = 1, nc
+            do r = -1, k - 1
+               do j = 0, k - 1
 
-            sum2 = 0.0_dp
-            do m = j + 1, k
+                  sum2 = 0.0_dp
+                  do m = j + 1, k
 
-               prod2 = 1.0_dp
-               do l = 0, k
-                  if (l == m) cycle
-                  prod2 = prod2*(xl(i - r + m) - xl(i - r + l))
-               end do
+                     prod2 = 1.0_dp
+                     do l = 0, k
+                        if (l == m) cycle
+                        prod2 = prod2*(xl(i - r + m) - xl(i - r + l))
+                     end do
 
-               sum1 = 0.0_dp
-               do l = 0, k
+                     sum1 = 0.0_dp
+                     do l = 0, k
 
-                  if (l == m) cycle
+                        if (l == m) cycle
 
-                  prod1 = 1.0_dp
-                  do q = 0, k
-                     if (q == m .or. q == l) cycle
-                     prod1 = prod1*(xr(i) - xl(i - r + q))
+                        prod1 = 1.0_dp
+                        do q = 0, k
+                           if (q == m .or. q == l) cycle
+                           prod1 = prod1*(xr(i) - xl(i - r + q))
+                        end do
+
+                        sum1 = sum1 + prod1
+
+                     end do
+
+                     sum2 = sum2 + sum1/prod2
+
                   end do
 
-                  sum1 = sum1 + prod1
+                  cnu(j, r, i) = sum2*(xr(i - r + j) - xl(i - r + j))
 
                end do
-
-               sum2 = sum2 + sum1/prod2
-
             end do
-
-            cnu(j, r, i) = sum2*(xr(i - r + j) - xl(i - r + j))
-
          end do
       end associate
    end subroutine weno_calc_cnu

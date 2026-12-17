@@ -73,7 +73,7 @@ contains
 
       ! Compute mesh
       rx = (xmax - xmin)/ncells
-      do concurrent(i=0:ncells)
+      do i = 0, ncells
          xedges(i) = xmin + rx*i
       end do
 
@@ -119,13 +119,13 @@ contains
 
       ! Compute mesh [xmin, xcross]
       rx = (xcross - xmin)/ncells(1)
-      do concurrent(i=0:ncells(1))
+      do i = 0, ncells(1)
          xedges(i) = xmin + rx*i
       end do
 
       ! Compute mesh [xcross, xmax]
       rx = (xmax - xcross)/ncells(2)
-      do concurrent(i=1:ncells(2))
+      do i = 1, ncells(2)
          xedges(ncells(1) + i) = xcross + rx*i
       end do
 
@@ -168,7 +168,7 @@ contains
 
       ! Compute mesh
       rx = (log(xmax/xmin))/ncells
-      do concurrent(i=0:ncells)
+      do i = 0, ncells
          xedges(i) = log(xmin) + rx*i
       end do
       xedges = exp(xedges)
@@ -219,7 +219,7 @@ contains
 
       ! Compute mesh
       a = (xmax - xmin)/(ratio**ncells - 1.0_dp)
-      do concurrent(i=0:ncells)
+      do i = 0, ncells
          xedges(i) = xmin + a*(ratio**i - 1)
       end do
 
