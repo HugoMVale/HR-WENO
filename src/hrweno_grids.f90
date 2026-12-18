@@ -14,21 +14,21 @@ module hrweno_grids
    type :: grid1
     !! 1D grid class.
       character(:), allocatable :: name
-        !! variable name
+        !! Variable name.
       character(:), allocatable :: scale
-        !! scale type
+        !! Scale type.
       integer :: ncells
-        !! number of cells
+        !! Number of cells.
       real(dp), allocatable :: edges(:)
-        !! vector(0:ncells) of cell edges
+        !! Vector(0:ncells) of cell edges.
       real(dp), allocatable :: center(:)
-        !! vector(ncells) of cell centers, \( x_i \)
+        !! Vector(ncells) of cell centers, \( x_i \).
       real(dp), allocatable :: width(:)
-        !! vector(ncells) of cell widths,  \( x_{i+1/2} - x_{i-1/2} \)
+        !! Vector(ncells) of cell widths,  \( x_{i+1/2} - x_{i-1/2} \).
       real(dp), allocatable :: left(:)
-        !! vector(ncells) of left cell boundaries, \( x_{i-1/2} \)
+        !! Vector(ncells) of left cell boundaries, \( x_{i-1/2} \).
       real(dp), allocatable :: right(:)
-        !! vector(ncells) of right cell boundaries, \( x_{i+1/2} \)
+        !! Vector(ncells) of right cell boundaries, \( x_{i+1/2} \).
    contains
       procedure, pass(self) :: linear => grid1_linear
       procedure, pass(self) :: bilinear => grid1_bilinear
@@ -49,17 +49,17 @@ contains
     !!```
     !!
       class(grid1), intent(inout) :: self
-        !! object
+        !! Object.
       real(dp), intent(in) :: xmin
-        !! lower boundary of grid domain
+        !! Lower boundary of grid domain.
       real(dp), intent(in) :: xmax
-        !! upper boundary of grid domain
+        !! Upper boundary of grid domain.
       integer, intent(in) :: ncells
-        !! number of grid cells
+        !! Number of grid cells.
       character(*), intent(in), optional :: name
-        !! grid name (default="")
+        !! Grid name (default="").
       type(status_type), intent(out), optional :: status
-        !! status: `status%code` is `hrweno_ok` on success, `hrweno_invalid_argument` if an
+        !! Status: `status%code` is `hrweno_ok` on success, `hrweno_invalid_argument` if an
         !! input is invalid (the grid is then left unchanged). If absent, an error stops the
         !! program.
 
@@ -107,19 +107,19 @@ contains
     !!```
     !!
       class(grid1), intent(inout) :: self
-        !! object
+        !! Object.
       real(dp), intent(in) :: xmin
-        !! lower boundary of grid domain
+        !! Lower boundary of grid domain.
       real(dp), intent(in) :: xcross
-        !! cross-over boundary of grid domain
+        !! Cross-over boundary of grid domain.
       real(dp), intent(in) :: xmax
-        !! upper boundary of grid domain
+        !! Upper boundary of grid domain.
       integer, intent(in) :: ncells(2)
-        !! number of grid cells in range [xmin, xcross] and [xcross, xmax]
+        !! Number of grid cells in range [xmin, xcross] and [xcross, xmax].
       character(*), intent(in), optional :: name
-        !! grid name (default="")
+        !! Grid name (default="").
       type(status_type), intent(out), optional :: status
-        !! status: `status%code` is `hrweno_ok` on success, `hrweno_invalid_argument` if an
+        !! Status: `status%code` is `hrweno_ok` on success, `hrweno_invalid_argument` if an
         !! input is invalid (the grid is then left unchanged). If absent, an error stops the
         !! program.
 
@@ -172,17 +172,17 @@ contains
    !! Equivalent to a linear grid in terms of \( y=\log(x) \).
    !!
       class(grid1), intent(inout) :: self
-        !! object
+        !! Object.
       real(dp), intent(in) :: xmin
-        !! lower boundary of grid domain (xmin>0)
+        !! Lower boundary of grid domain (xmin>0).
       real(dp), intent(in) :: xmax
-        !! upper boundary of grid domain
+        !! Upper boundary of grid domain.
       integer, intent(in) :: ncells
-        !! number of grid cells
+        !! Number of grid cells.
       character(*), intent(in), optional :: name
-        !! grid name (default="")
+        !! Grid name (default="").
       type(status_type), intent(out), optional :: status
-        !! status: `status%code` is `hrweno_ok` on success, `hrweno_invalid_argument` if an
+        !! Status: `status%code` is `hrweno_ok` on success, `hrweno_invalid_argument` if an
         !! input is invalid (the grid is then left unchanged). If absent, an error stops the
         !! program.
 
@@ -236,19 +236,19 @@ contains
     !!```
     !!
       class(grid1), intent(inout) :: self
-        !! object
+        !! Object.
       real(dp), intent(in) :: xmin
-        !! lower boundary of grid domain
+        !! Lower boundary of grid domain.
       real(dp), intent(in) :: xmax
-        !! upper boundary of grid domain
+        !! Upper boundary of grid domain.
       real(dp), intent(in) :: ratio
-        !! constant ratio \(R\) of geometric grid (R>0)
+        !! Constant ratio \(R\) of geometric grid (R>0).
       integer, intent(in) :: ncells
-        !! number of grid cells
+        !! Number of grid cells.
       character(*), intent(in), optional :: name
-        !! grid name (default="")
+        !! Grid name (default="").
       type(status_type), intent(out), optional :: status
-        !! status: `status%code` is `hrweno_ok` on success, `hrweno_invalid_argument` if an
+        !! Status: `status%code` is `hrweno_ok` on success, `hrweno_invalid_argument` if an
         !! input is invalid (the grid is then left unchanged). If absent, an error stops the
         !! program.
 
@@ -313,11 +313,11 @@ contains
    pure subroutine grid1_compute(self, xedges, name)
    !! Auxiliar procedure to compute/assign grid components.
       class(grid1), intent(inout) :: self
-        !! object
+        !! Object.
       real(dp), intent(in) :: xedges(0:)
-        !! grid edges
+        !! Grid edges.
       character(*), intent(in), optional :: name
-        !! grid name (default="")
+        !! Grid name (default="").
 
       ! Map values to grid object
       self%ncells = ubound(xedges, 1)

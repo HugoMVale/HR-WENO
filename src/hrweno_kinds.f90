@@ -8,6 +8,6 @@ module hrweno_kinds
    public :: dp
 
    integer, parameter :: dp = real64
-      !! double precision real kind
+      !! Double precision real kind.
 
 end module hrweno_kinds

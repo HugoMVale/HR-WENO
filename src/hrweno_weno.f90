@@ -28,22 +28,22 @@ module hrweno_weno
    type :: weno
    !! WENO class.
       type(status_type) :: status = status_type(hrweno_invalid_state, "object not initialized", "")
-         !! status of the object: `status%ok()` is true if it was successfully initialized.
+         !! Status of the object: `status%ok()` is true if it was successfully initialized.
          !! Must be checked by the caller after initialization.
       integer :: ncells = 0
-         !! number of cells
+         !! Number of cells.
       integer :: k = 3
-         !! order of reconstruction within the cell (k = 1, 2 or 3)
+         !! Order of reconstruction within the cell (k = 1, 2 or 3).
       real(dp) :: eps = 1e-6_dp
-         !! numerical smoothing factor
+         !! Numerical smoothing factor.
       real(dp), allocatable, private :: d(:)
-         !! array of constants
+         !! Array of constants.
       real(dp), allocatable, private :: c(:, :)
-         !! array of constants for uniform grid
+         !! Array of constants for uniform grid.
       logical, private :: uniform_grid = .true.
-         !! flag for uniform grid
+         !! Flag for uniform grid.
       real(dp), allocatable :: cnu(:, :, :)
-         !! array of constants for a non-uniform grid
+         !! Array of constants for a non-uniform grid.
    contains
       procedure, pass(self) :: reconstruct => weno_reconstruct
       procedure, pass(self), private :: calc_cnu => weno_calc_cnu
@@ -65,14 +65,14 @@ contains
    !! This function never stops the program. If an input is invalid, the returned object has
    !! `status%ok()` false and a description in `status%msg`; the caller must check `status`.
       integer, intent(in) :: ncells
-         !! number of cells
+         !! Number of cells.
       integer, intent(in), optional :: k
          !! (2k - 1) is the order of reconstruction within the cell (1 <= k <= 3). By default,
          !! k = 3, i.e. 5th order reconstruction.
       real(dp), intent(in), optional :: eps
-         !! numerical smoothing factor (default=1e-6)
+         !! Numerical smoothing factor (default=1e-6).
       real(dp), intent(in), optional :: xedges(0:)
-         !! vector(0:ncells) of cell edges, strictly increasing;
+         !! Vector(0:ncells) of cell edges, strictly increasing;
          !! xedges(i) is the value of x at the right boundary of cell i, \( x_{i+1/2} \);
          !! xedges(i-1) is the value of x at the left boundary of cell i, \( x_{i-1/2} \).
 
@@ -176,15 +176,15 @@ contains
    !! would be wise to make a specific version for k=2 (3rd order) and uniform grids to get
    !! maximum performance for multi-dimensional problems.
       class(weno), intent(in) :: self
-         !! object
+         !! Object.
       real(dp), intent(in) :: v(:)
-         !! vector(ncells) of *average* cell values (if finite volume)
+         !! Vector(ncells) of *average* cell values (if finite volume).
       real(dp), intent(out) :: vl(:)
-         !! vector(ncells) of reconstructed v at left boundary of cell i, \(v_{i-1/2}^+\)
+         !! Vector(ncells) of reconstructed v at left boundary of cell i, \(v_{i-1/2}^+\).
       real(dp), intent(out) :: vr(:)
-         !! vector(ncells) of reconstructed v at right boundary of cell i, \(v_{i+1/2}^-\)
+         !! Vector(ncells) of reconstructed v at right boundary of cell i, \(v_{i+1/2}^-\).
       type(status_type), intent(out), optional :: status
-         !! status: `status%code` is `hrweno_ok` on success, `hrweno_invalid_state` if the
+         !! Status: `status%code` is `hrweno_ok` on success, `hrweno_invalid_state` if the
          !! object was not successfully initialized, `hrweno_size_mismatch` if the size of an
          !! array is not `ncells`. If absent, an error stops the program.
 
@@ -282,9 +282,9 @@ contains
    !! dimensions) at the *start* of the simulation. So, there is no point in doing complex
    !! optimizations.
       class(weno), intent(inout) :: self
-         !! object
+         !! Object.
       real(dp), intent(in) :: xedges(0:)
-         !! vector(0:nc) of cell edges
+         !! Vector(0:nc) of cell edges.
 
       real(dp) :: prod1, prod2, sum1, sum2, dx
       real(dp), target :: xext(0 - (self%k + 1):self%ncells + (self%k + 1))

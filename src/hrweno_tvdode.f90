@@ -18,20 +18,20 @@ module hrweno_tvdode
    type, abstract :: tvdode
    !! Abstract class for TVD ODE solvers.
       procedure(integrand), pointer, nopass, private :: fu => null()
-         !! subroutine with the derivative \( u'(t,u) \)
+         !! Subroutine with the derivative \( u'(t,u) \).
       integer :: neq
-         !! number of equations
+         !! Number of equations.
       integer :: order
-         !! order of the method
+         !! Order of the method.
       integer :: fevals = 0
-         !! number of function evaluations
+         !! Number of function evaluations.
       integer :: istate = 0
-         !! flag indicating the state of the integration:
+         !! Flag indicating the state of the integration:
          !! 0 object not initialized,
          !! 1 first call for a problem,
          !! 2 subsequent call for a problem.
       type(status_type) :: status = status_type(hrweno_invalid_state, "object not initialized", "")
-         !! status of the object: `status%ok()` is true if it was successfully initialized.
+         !! Status of the object: `status%ok()` is true if it was successfully initialized.
          !! Must be checked by the caller after initialization.
       real(dp), allocatable, private :: ui(:)
       real(dp), allocatable, private :: udot(:)
@@ -48,7 +48,7 @@ module hrweno_tvdode
       real(dp), allocatable, private :: uold(:, :)
       real(dp), allocatable, private :: udotold(:, :)
       real(dp), private :: dt = 0.0_dp
-         !! time step used since the first call (it must remain constant)
+         !! Time step used since the first call (it must remain constant).
    contains
       procedure, pass(self) :: integrate => mstvd_integrate
    end type mstvd
@@ -79,11 +79,11 @@ contains
    !! This function never stops the program. If an input is invalid, the returned object has
    !! `status%ok()` false and a description in `status%msg`; the caller must check `status`.
       procedure(integrand) :: fu
-         !! subroutine with the derivative \( u'(t,u) \)
+         !! Subroutine with the derivative \( u'(t,u) \).
       integer, intent(in) :: neq
-         !! number of equations
+         !! Number of equations.
       integer, intent(in) :: order
-         !! order of the method (1, 2 or 3)
+         !! Order of the method (1, 2 or 3).
 
       self%fu => fu
 
@@ -123,21 +123,21 @@ contains
    !! @todo
    !! - Adjust dt in final step to avoid overshoting tout by some fraction of dt.
       class(rktvd), intent(inout) :: self
-         !! object
+         !! Object.
       real(dp), intent(inout) :: u(:)
-         !! vector(neq) with the variables to integrate \( u(t) \)
+         !! Vector(neq) with the variables to integrate \( u(t) \).
       real(dp), intent(inout) :: t
-         !! time; on return it will be the current value of \(t\) (close to tout)
+         !! Time; on return it will be the current value of \(t\) (close to tout).
       real(dp), intent(in) :: tout
-         !! time where next output is desired
+         !! Time where next output is desired.
       real(dp), intent(in) :: dt
-         !! time step
+         !! Time step.
       integer, intent(in), optional :: itask
-         !! flag indicating the task to be performed:
+         !! Flag indicating the task to be performed:
          !! 1 normal integration until tout (default);
          !! 2 single `dt` step.
       type(status_type), intent(out), optional :: status
-         !! status: `status%code` is `hrweno_ok` on success; `hrweno_invalid_state` if the
+         !! Status: `status%code` is `hrweno_ok` on success; `hrweno_invalid_state` if the
          !! object was not successfully initialized; `hrweno_size_mismatch` if
          !! `size(u) /= neq`; `hrweno_invalid_argument` if `t`, `tout` or `dt` are not finite or
          !! `itask` is invalid; `hrweno_no_progress` if `dt = 0`. If absent, an error stops the
@@ -218,9 +218,9 @@ contains
    !! This function never stops the program. If an input is invalid, the returned object has
    !! `status%ok()` false and a description in `status%msg`; the caller must check `status`.
       procedure(integrand) :: fu
-         !! subroutine with the derivative \( u'(t,u) \)
+         !! Subroutine with the derivative \( u'(t,u) \).
       integer, intent(in) :: neq
-         !! number of equations
+         !! Number of equations.
 
       self%fu => fu
 
@@ -251,18 +251,18 @@ contains
    !!   There is a 2nd order multi-step method, but the corresponding CFL value is half that
    !! of the 2nd order RK method. Thus, there is no reason to implement it.
       class(mstvd), intent(inout) :: self
-         !! object
+         !! Object.
       real(dp), intent(inout) :: u(:)
-         !! vector(neq) with the variables to integrate \( u(t) \)
+         !! Vector(neq) with the variables to integrate \( u(t) \).
       real(dp), intent(inout) :: t
-         !! time; on return it will be the current value of \(t\) (close to tout)
+         !! Time; on return it will be the current value of \(t\) (close to tout).
       real(dp), intent(in) :: tout
-         !! time where next output is desired
+         !! Time where next output is desired.
       real(dp), intent(in) :: dt
-         !! time step; it must be the same in all calls, because the method uses the history
-         !! of the previous steps
+         !! Time step; it must be the same in all calls, because the method uses the history
+         !! of the previous steps.
       type(status_type), intent(out), optional :: status
-         !! status: as in `rktvd%integrate`, plus `hrweno_invalid_argument` if `dt` differs from
+         !! Status: as in `rktvd%integrate`, plus `hrweno_invalid_argument` if `dt` differs from
          !! the value used in the first call. If absent, an error stops the program.
 
       type(rktvd) :: ode_start
@@ -336,11 +336,11 @@ contains
    pure logical function is_done(t, tout, dt)
     !! Aux function to check if the integration is finished.
       real(dp), intent(in) :: t
-        !! current time
+        !! Current time.
       real(dp), intent(in) :: tout
-        !! time where next output is desired
+        !! Time where next output is desired.
       real(dp), intent(in) :: dt
-        !! time step
+        !! Time step.
 
       is_done = (t - tout)*sign(1.0_dp, dt) > 0.0_dp
 
@@ -350,21 +350,21 @@ contains
    !! Aux procedure to check the arguments common to the `integrate` methods. If an error is
    !! found, it is reported through `status`, and `valid` is false.
       class(tvdode), intent(in) :: self
-         !! object
+         !! Object.
       character(*), intent(in) :: origin
-         !! name of the calling procedure
+         !! Name of the calling procedure.
       real(dp), intent(in) :: u(:)
-         !! variables to integrate
+         !! Variables to integrate.
       real(dp), intent(in) :: t
-         !! current time
+         !! Current time.
       real(dp), intent(in) :: tout
-         !! time where next output is desired
+         !! Time where next output is desired.
       real(dp), intent(in) :: dt
-         !! time step
+         !! Time step.
       type(status_type), intent(inout), optional :: status
-         !! status
+         !! Status.
       logical, intent(out) :: valid
-         !! true if all arguments are valid
+         !! True if all arguments are valid.
 
       valid = .false.
 

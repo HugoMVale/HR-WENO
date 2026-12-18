@@ -16,15 +16,15 @@ module hrweno_status
    public :: status_text, status_reset, status_raise
 
    integer, parameter, public :: hrweno_ok = 0
-      !! success
+      !! Success.
    integer, parameter, public :: hrweno_invalid_argument = 1
-      !! an input argument is outside its valid range
+      !! An input argument is outside its valid range.
    integer, parameter, public :: hrweno_size_mismatch = 2
-      !! the size of an array argument is inconsistent with the object
+      !! The size of an array argument is inconsistent with the object.
    integer, parameter, public :: hrweno_invalid_state = 3
-      !! the object is not initialized, or its initialization failed
+      !! The object is not initialized, or its initialization failed.
    integer, parameter, public :: hrweno_no_progress = 4
-      !! the requested operation cannot make progress (e.g., zero time step)
+      !! The requested operation cannot make progress (e.g., zero time step).
 
    integer, parameter :: text_len = 40
    integer, parameter :: msg_len = 128
@@ -33,11 +33,11 @@ module hrweno_status
    type :: status_type
    !! Status of an operation.
       integer :: code = hrweno_ok
-         !! status code: `hrweno_ok` on success
+         !! Status code: `hrweno_ok` on success.
       character(msg_len) :: msg = ""
-         !! description of the error (truncated if longer than `msg_len`)
+         !! Description of the error (truncated if longer than `msg_len`).
       character(origin_len) :: origin = ""
-         !! procedure where the error occurred
+         !! Procedure where the error occurred.
    contains
       procedure, pass(self) :: ok => status_type_ok
    end type status_type
@@ -47,7 +47,7 @@ contains
    pure logical function status_type_ok(self) result(res)
    !! True if the status code is `hrweno_ok`.
       class(status_type), intent(in) :: self
-         !! object
+         !! Object.
 
       res = (self%code == hrweno_ok)
 
@@ -56,9 +56,9 @@ contains
    pure function status_text(code) result(text)
    !! Generic description of a status code.
       integer, intent(in) :: code
-         !! status code
+         !! Status code.
       character(text_len) :: text
-         !! description
+         !! Description.
 
       select case (code)
       case (hrweno_ok)
@@ -80,7 +80,7 @@ contains
    pure subroutine status_reset(status)
    !! Set the optional output to the success state. Call at the start of a procedure.
       type(status_type), intent(out), optional :: status
-         !! status, set to `hrweno_ok` with empty message and origin
+         !! Status, set to `hrweno_ok` with empty message and origin.
 
       if (present(status)) status = status_type()
 
@@ -90,13 +90,13 @@ contains
    !! Report an error. If `status` is present, return it; otherwise stop the program with an
    !! error message.
       integer, intent(in) :: code
-         !! error code (not `hrweno_ok`)
+         !! Error code (not `hrweno_ok`).
       character(*), intent(in) :: origin
-         !! name of the procedure reporting the error, e.g., "hrweno_weno::reconstruct"
+         !! Name of the procedure reporting the error, e.g., "hrweno_weno::reconstruct".
       character(*), intent(in) :: detail
-         !! detailed description, e.g., "Invalid input 'k'. Valid range: 1 <= k <= 3."
+         !! Detailed description, e.g., "Invalid input 'k'. Valid range: 1 <= k <= 3.".
       type(status_type), intent(out), optional :: status
-         !! status returned to the caller
+         !! Status returned to the caller.
 
       if (present(status)) then
          status = status_type(code, detail, origin)

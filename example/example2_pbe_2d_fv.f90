@@ -80,11 +80,11 @@ contains
    !! a suitable flux method (e.g., Godunov, Lax-Friedrichs) to compute the flux from the
    !! reconstructed 'u' values.
       real(dp), intent(in) :: t
-         !! time variable
+         !! Time variable.
       real(dp), intent(in) :: v(:)
-         !! vector(N) with v(z,t) values
+         !! Vector(N) with v(z,t) values.
       real(dp), intent(out) :: vdot(:)
-         !! vector(N) with v'(z,t) values
+         !! Vector(N) with v'(z,t) values.
 
       real(dp) :: vl1(nc(1)), vl2(nc(2)), vr1(nc(1)), vr2(nc(2))
       real(dp) :: fedges1(0:nc(1), 0:nc(2)), fedges2(0:nc(2), 0:nc(1))
@@ -130,11 +130,11 @@ contains
    pure real(dp) function flux1(v, x, t)
    !! Flux function along x1.
       real(dp), intent(in) :: v
-         !! function v(z,t)
+         !! Function v(z,t).
       real(dp), intent(in) :: x(:)
-         !! vector of internal coordinates
+         !! Vector of internal coordinates.
       real(dp), intent(in) :: t
-         !! time
+         !! Time.
 
       flux1 = v !*x(1)**2
 
@@ -143,11 +143,11 @@ contains
    pure real(dp) function flux2(v, x, t)
    !! Flux function along x2.
       real(dp), intent(in) :: v
-         !! function v(z,t)
+         !! Function v(z,t).
       real(dp), intent(in) :: x(:)
-         !! vector of internal coordinates
+         !! Vector of internal coordinates.
       real(dp), intent(in) :: t
-         !! time
+         !! Time.
 
       flux2 = v !*x(1)*x(2)
 
@@ -156,7 +156,7 @@ contains
    pure real(dp) function ic(x)
    !! Initial condition. Here we used rectangular pulse in both coordinates.
       real(dp), intent(in) :: x(2)
-         !! vector of internal coordinates
+         !! Vector of internal coordinates.
 
       if ((x(1) >= 1.0_dp .and. x(1) <= 3.0_dp) .and. (x(2) >= 1.0_dp .and. x(2) <= 3.0_dp)) then
          ic = 1.0_dp
@@ -169,7 +169,7 @@ contains
    subroutine output(action)
    !! Auxiliary routine to save results to file.
       integer, intent(in) :: action
-         !! parameter to select output action
+         !! Parameter to select output action.
 
       character(*), parameter :: folder = "output/example2/"
       real(dp) :: time_elapsed

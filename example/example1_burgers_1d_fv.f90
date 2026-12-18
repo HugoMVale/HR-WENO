@@ -79,11 +79,11 @@ contains
    !! method (e.g., Godunov, Lax-Friedrichs) to compute the flux from the reconstructed
    !! 'u' values.
       real(dp), intent(in) :: t
-         !! time variable
+         !! Time variable.
       real(dp), intent(in) :: v(:)
-         !! vector(N) with v(x,t) values
+         !! Vector(N) with v(x,t) values.
       real(dp), intent(out) :: vdot(:)
-         !! vector(N) with v'(x,t) values
+         !! Vector(N) with v'(x,t) values.
 
       real(dp) :: fedges(0:nc), vl(nc), vr(nc)
       integer :: i
@@ -110,11 +110,11 @@ contains
    pure real(dp) function flux(v, x, t)
    !! Flux function. Here we define the flux corresponding to Burger's equation.
       real(dp), intent(in) :: v
-         !! function v(x,t)
+         !! Function v(x,t).
       real(dp), intent(in) :: x(:)
-         !! spatial variable
+         !! Spatial variable.
       real(dp), intent(in) :: t
-         !! time variable
+         !! Time variable.
 
       flux = (v**2)/2
 
@@ -123,7 +123,7 @@ contains
    elemental real(dp) function ic(x)
    !! Initial condition. Here we used a limited linear profile.
       real(dp), intent(in) :: x
-         !! spatial variable
+         !! Spatial variable.
       real(dp), parameter :: xa = -4.0_dp, xb = 2.0_dp, va = 1.0_dp, vb = -0.5_dp
 
       ic = va + (vb - va)/(xb - xa)*(x - xa)
@@ -134,7 +134,7 @@ contains
    subroutine output(action)
    !! Auxiliary routine to save results to file.
       integer, intent(in) :: action
-         !! parameter to select output action
+         !! Parameter to select output action.
       character(*), parameter :: folder = "output/example1/"
       real(dp), save :: cpu_start = 0.0_dp, cpu_end = 0.0_dp
       integer, save :: funit_x = 0, funit_u = 0
