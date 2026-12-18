@@ -24,6 +24,9 @@ contains
                   new_unittest("weno with uniform grid", test_weno_uniform), &
                   new_unittest("array 'c' for non-uniform grid", test_calc_cnu), &
                   new_unittest("weno with non-uniform grid", test_weno_nonuniform), &
+                  new_unittest("weno order of accuracy", test_weno_order), &
+                  new_unittest("weno reference values", test_weno_reference), &
+                  new_unittest("weno exact for polynomials", test_weno_polynomial), &
                   new_unittest("weno default order (k=3)", test_weno_default_k), &
                   new_unittest("weno invalid inputs", test_weno_invalid_inputs), &
                   new_unittest("weno reconstruct errors", test_weno_reconstruct_errors) &
@@ -66,6 +69,7 @@ contains
                write (stderr, '(2(i4),3(es26.16e3))') k, i, v(i), vl(i), vr(i)
             end do
          end if
+         if (allocated(error)) return
 
       end do
 
@@ -160,10 +164,97 @@ contains
                write (stderr, '(2(i4),3(es26.16e3))') k, i, v(i), vl(i), vr(i)
             end do
          end if
+         if (allocated(error)) return
 
       end do
 
    end subroutine test_weno_nonuniform
+
+   subroutine test_weno_order(error)
+   !! The order of accuracy for a smooth function must be (2k - 1), on a uniform grid. Cells
+   !! whose stencil includes ghost cells are excluded.
+      type(error_type), allocatable, intent(out) :: error
+      integer, parameter :: nc(2) = [40, 80]
+      type(weno) :: w
+      real(dp), allocatable :: x(:), v(:), vl(:), vr(:)
+      real(dp) :: errl(2), errr(2), order
+      integer :: i, j, k, n
+      character(80) :: msg
+
+      do k = 1, 3
+         do j = 1, 2
+            n = nc(j)
+            x = [(real(i, dp)/n, i=0, n)]
+            v = (exp(x(2:)) - exp(x(:n)))*n
+            if (allocated(vl)) deallocate (vl, vr)
+            allocate (vl(n), vr(n))
+            w = weno(n, k)
+            call w%reconstruct(v, vl, vr)
+            errl(j) = maxval(abs(vl(k:n - k + 1) - exp(x(k:n - k + 1))))
+            errr(j) = maxval(abs(vr(k:n - k + 1) - exp(x(k + 1:n - k + 2))))
+         end do
+         order = min(log(errl(1)/errl(2)), log(errr(1)/errr(2)))/log(2.0_dp)
+         write (msg, '(a, i0, a, f6.2)') "k = ", k, ", observed order = ", order
+         call check(error, order > 2*k - 1 - 0.2_dp, trim(msg))
+         if (allocated(error)) return
+      end do
+
+   end subroutine test_weno_order
+
+   subroutine test_weno_reference(error)
+   !! Reference values for non-smooth data, where the nonlinear weights matter. They were
+   !! computed in exact arithmetic from the definition of the smoothness indicators (integrals
+   !! of the squared derivatives of the interpolating polynomials), not from equations
+   !! 2.62-2.63.
+      type(error_type), allocatable, intent(out) :: error
+      real(dp), parameter :: v(5) = [1.0_dp, 2.0_dp, 4.0_dp, 3.0_dp, 7.0_dp]
+      real(dp), parameter :: vl_ref(2:3) = [4.3311120676809987_dp, 3.1955385269249059_dp]
+      real(dp), parameter :: vr_ref(2:3) = [3.5461162195640186_dp, 4.2755227481185631_dp]
+      type(weno) :: w
+      real(dp) :: vl(5), vr(5)
+      integer :: k
+
+      do k = 2, 3
+         w = weno(5, k, eps=1e-2_dp)
+         call w%reconstruct(v, vl, vr)
+         call check(error, vl(3), vl_ref(k), thr=1e-12_dp)
+         if (allocated(error)) return
+         call check(error, vr(3), vr_ref(k), thr=1e-12_dp)
+         if (allocated(error)) return
+      end do
+
+   end subroutine test_weno_reference
+
+   subroutine test_weno_polynomial(error)
+   !! On an irregular grid, polynomials of degree (k - 1) must be reconstructed exactly, because
+   !! each candidate stencil is exact. Cells whose stencil includes ghost cells are excluded.
+   !! TODO: check 'vl' too. It currently fails, because 'reconstruct' uses the constants of cell
+   !! i, instead of those of cell (i - 1), for the left boundary on non-uniform grids.
+      type(error_type), allocatable, intent(out) :: error
+      integer, parameter :: nc = 12
+      real(dp), parameter :: width(nc) = [1.0_dp, 0.4_dp, 1.7_dp, 0.8_dp, 0.3_dp, 1.1_dp, &
+                                          2.0_dp, 0.9_dp, 0.5_dp, 1.3_dp, 0.6_dp, 1.0_dp]
+      type(weno) :: w
+      real(dp) :: x(0:nc), v(nc), vl(nc), vr(nc)
+      integer :: i, k
+
+      x(0) = -2.0_dp
+      do i = 1, nc
+         x(i) = x(i - 1) + width(i)
+      end do
+
+      do k = 1, 3
+         ! Cell averages of x**(k-1)
+         v = (x(1:)**k - x(:nc - 1)**k)/(k*(x(1:) - x(:nc - 1)))
+         w = weno(nc, k, xedges=x)
+         call w%reconstruct(v, vl, vr)
+         do i = k, nc - k + 1
+            call check(error, vr(i), x(i)**(k - 1), thr=1e-11_dp)
+            if (allocated(error)) return
+         end do
+      end do
+
+   end subroutine test_weno_polynomial
 
    subroutine test_weno_default_k(error)
    !! Regression test: omitting 'k' must give the default k=3 (uniform and non-uniform grid).

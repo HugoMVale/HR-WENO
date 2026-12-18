@@ -26,6 +26,7 @@ contains
       testsuite = [ &
                   new_unittest("rktvd", test_rktvd), &
                   new_unittest("mstvd", test_mstvd), &
+                  new_unittest("ode order of accuracy", test_ode_order), &
                   new_unittest("rktvd ends exactly at tout", test_rktvd_tout), &
                   new_unittest("ode invalid inputs", test_ode_invalid_inputs), &
                   new_unittest("ode integrate errors", test_ode_integrate_errors) &
@@ -69,6 +70,7 @@ contains
                write (stderr, '(2(i6), 2(es26.16e3))') order, i, u(i), uref(i)
             end do
          end if
+         if (allocated(error)) return
 
       end do
 
@@ -155,6 +157,48 @@ contains
       end if
 
    end subroutine test_mstvd
+
+   subroutine test_ode_order(error)
+   !! Order of accuracy of all methods, for a problem where u' depends explicitly on time (so
+   !! that the times of the intermediate stages are tested too).
+      type(error_type), allocatable, intent(out) :: error
+      real(dp), parameter :: dt(2) = [1.0_dp, 0.5_dp]/32, tout = 2.0_dp
+      integer, parameter :: order_ref(4) = [1, 2, 3, 3]
+      type(rktvd) :: ode
+      type(mstvd) :: odems
+      real(dp) :: u(1), t, err(2), order
+      integer :: j, method
+      character(80) :: msg
+
+      ! Methods 1-3 are 'rktvd' of that order; method 4 is 'mstvd'
+      do method = 1, 4
+         do j = 1, 2
+            u = 1.0_dp
+            t = 0.0_dp
+            if (method < 4) then
+               ode = rktvd(fu_time, 1, method)
+               call ode%integrate(u, t, tout, dt(j))
+            else
+               odems = mstvd(fu_time, 1)
+               call odems%integrate(u, t, tout, dt(j))
+            end if
+            ! Exact solution at the time returned by the solver
+            err(j) = abs(u(1) - exp(sin(t)))
+         end do
+         order = log(err(1)/err(2))/log(2.0_dp)
+         write (msg, '(a, i0, a, f6.2)') "method ", method, ", observed order = ", order
+         call check(error, order > order_ref(method) - 0.2_dp, trim(msg))
+         if (allocated(error)) return
+      end do
+
+   end subroutine test_ode_order
+
+   !> Time-dependent problem u'(t,u) = cos(t)*u, with solution u = exp(sin(t)) for u(0) = 1
+   pure subroutine fu_time(t, u, udot)
+      real(dp), intent(in) :: t, u(:)
+      real(dp), intent(out) :: udot(:)
+      udot = cos(t)*u
+   end subroutine
 
    !> Simple linear u'(u) to test ode solvers
    pure subroutine fu(t, u, udot)
