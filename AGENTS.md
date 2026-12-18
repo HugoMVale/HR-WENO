@@ -15,7 +15,7 @@ The Fortran toolchain (`gfortran`, `fpm`) comes from the `fortran` micromamba en
 ## Source layout
 
 ```
-src/       — library: hrweno_kinds, _weno, _tvdode, _fluxes, _grids
+src/       — library: hrweno_kinds, _status, _weno, _tvdode, _fluxes, _grids
 test/      — test-drive tests (test_*.f90), driver in main.f90
 example/   — example1 (1D Burgers), example2 (2D PBE) + Python plotting scripts
 output/    — example results (gifs are tracked, data files are not)
@@ -43,7 +43,7 @@ API docs: `ford ./api-doc-ford.md` (output in `_site/`, generated, do not edit).
 - Public procedures are documented with FORD comments (`!!` after the declaration, `!!` for every argument, LaTeX in `\( \)`).
 - No `do concurrent` in `src/` (plain `do` loops); it is fine in tests and examples.
 - Prefer `pure` procedures. `weno%reconstruct` is performance-critical (called per step per dimension): avoid allocations and extra branching in it.
-- Error handling: `error stop` is **not** the intended mechanism; it is legacy and is to be replaced by a proper, recoverable scheme (design pending, ask before choosing one). Do not add new `error stop` calls for input validation in new code; if unavoidable, flag it in your summary.
+- Error handling (see `src/hrweno_status.f90`): the library never stops the program on its own initiative. Procedures that can fail take optional `status` and `msg` arguments; use `status_reset` at the start and `status_raise(code, detail, status, msg)` to report. If `status` is absent, `status_raise` stops with a message (like `allocate` without `stat`). Constructors written as functions never stop: they return an object whose `status`/`msg` components the caller checks, and later calls on a failed object report `hrweno_invalid_state`. Migration in progress: `weno` is done; `tvdode` and `grids` still use the legacy `error stop`/`istate`; do not add new `error stop` calls.
 - Tests use test-drive; each module has a `test_*.f90` registered in `test/main.f90`. Every bug fix needs a regression test.
 - Keep numerical changes verifiable against the paper (order of accuracy, known solutions), not just "tests still pass".
 
