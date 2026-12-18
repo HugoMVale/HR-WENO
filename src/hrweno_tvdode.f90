@@ -4,8 +4,12 @@ module hrweno_tvdode
 !! with a TVD spacial discretization, if the time discretization is done by a non-TVD method,
 !! the result may be oscillatory.
 !!   Source: ICASE 97-65 by Shu, 1997.
-   
+
+   use ieee_arithmetic, only: ieee_is_finite
    use hrweno_kinds, only: dp
+   use hrweno_status, only: status_type, hrweno_invalid_argument, hrweno_size_mismatch, &
+                            hrweno_invalid_state, hrweno_no_progress, &
+                            status_reset, status_raise
    implicit none
    private
 
@@ -23,14 +27,14 @@ module hrweno_tvdode
          !! number of function evaluations
       integer :: istate = 0
          !! flag indicating the state of the integration:
+         !! 0 object not initialized,
          !! 1 first call for a problem,
          !! 2 subsequent call for a problem.
-      character(:), allocatable:: msg
-         !! error message
+      type(status_type) :: status = status_type(hrweno_invalid_state, "object not initialized", "")
+         !! status of the object: `status%ok()` is true if it was successfully initialized.
+         !! Must be checked by the caller after initialization.
       real(dp), allocatable, private :: ui(:)
       real(dp), allocatable, private :: udot(:)
-   contains
-      procedure, pass(self) :: error_msg
    end type tvdode
 
    type, extends(tvdode) :: rktvd
@@ -43,6 +47,8 @@ module hrweno_tvdode
    !! Multi-step TVD ODE solver class.
       real(dp), allocatable, private :: uold(:, :)
       real(dp), allocatable, private :: udotold(:, :)
+      real(dp), private :: dt = 0.0_dp
+         !! time step used since the first call (it must remain constant)
    contains
       procedure, pass(self) :: integrate => mstvd_integrate
    end type mstvd
@@ -68,6 +74,10 @@ contains
 
    type(rktvd) function rktvd_init(fu, neq, order) result(self)
    !! Initialize `rktvd` object.
+   !!
+   !! @note
+   !! This function never stops the program. If an input is invalid, the returned object has
+   !! `status%ok()` false and a description in `status%msg`; the caller must check `status`.
       procedure(integrand) :: fu
          !! subroutine with the derivative \( u'(t,u) \)
       integer, intent(in) :: neq
@@ -77,27 +87,34 @@ contains
 
       self%fu => fu
 
-      if (neq > 0) then
-         self%neq = neq
-      else
-         call self%error_msg("Invalid input 'neq'. Valid range: neq >= 1.")
+      if (neq < 1) then
+         self%status = status_type(hrweno_invalid_argument, &
+                                   "Invalid input 'neq'. Valid range: neq >= 1.", &
+                                   "hrweno_tvdode::rktvd")
+         return
       end if
 
-      if ((order >= 1) .and. (order <= 3)) then
-         self%order = order
-      else
-         call self%error_msg("Invalid input 'order' in 'rktvd'. Valid range: 1 <= k <= 3.")
+      if (order < 1 .or. order > 3) then
+         self%status = status_type(hrweno_invalid_argument, &
+                                   "Invalid input 'order'. Valid range: 1 <= order <= 3.", &
+                                   "hrweno_tvdode::rktvd")
+         return
       end if
 
-      allocate (self%ui(self%neq), self%udot(self%neq))
+      self%neq = neq
+      self%order = order
+      allocate (self%ui(neq), self%udot(neq))
       self%istate = 1
+      self%status = status_type()
 
    end function rktvd_init
 
-   subroutine rktvd_integrate(self, u, t, tout, dt, itask)
+   subroutine rktvd_integrate(self, u, t, tout, dt, itask, status)
    !!   This subroutine implements the optimal 1st, 2nd and 3rd order TVD RK methods described
    !! in ICASE 97-65 (Shu, 1997).
    !!   The routine was built to work similarly to LSODE.
+   !!   If `t` is already beyond `tout` in the direction of integration (i.e., \( (t - tout)
+   !! sign(dt) > 0 \)), nothing is done and the status is `hrweno_ok`.
    !!
    !! @note
    !!   There are also 4th and 5th order methods, but they have lower CFL coefficients and
@@ -117,16 +134,32 @@ contains
          !! time step
       integer, intent(in), optional :: itask
          !! flag indicating the task to be performed:
-         !! 1 normal integration until tout;
+         !! 1 normal integration until tout (default);
          !! 2 single `dt` step.
+      type(status_type), intent(out), optional :: status
+         !! status: `status%code` is `hrweno_ok` on success; `hrweno_invalid_state` if the
+         !! object was not successfully initialized; `hrweno_size_mismatch` if
+         !! `size(u) /= neq`; `hrweno_invalid_argument` if `t`, `tout` or `dt` are not finite or
+         !! `itask` is invalid; `hrweno_no_progress` if `dt = 0`. If absent, an error stops the
+         !! program.
 
       integer :: itask_
+      logical :: valid
 
       ! Check input conditions
-      if (self%istate < 1) return
-      if (is_done(t, tout, dt)) return
+      call status_reset(status)
+      call check_args(self, "hrweno_tvdode::rktvd%integrate", u, t, tout, dt, status, valid)
+      if (.not. valid) return
       itask_ = 1
-      if (present(itask)) itask_ = itask
+      if (present(itask)) then
+         if (itask /= 1 .and. itask /= 2) then
+            call status_raise(hrweno_invalid_argument, "hrweno_tvdode::rktvd%integrate", &
+                              "Invalid input 'itask'. Valid values: 1, 2.", status)
+            return
+         end if
+         itask_ = itask
+      end if
+      if (is_done(t, tout, dt)) return
 
       ! Algorthm selection
       associate (ui => self%ui, udot => self%udot)
@@ -180,6 +213,10 @@ contains
 
    type(mstvd) function mstvd_init(fu, neq) result(self)
    !! Initialize `mstvd` object.
+   !!
+   !! @note
+   !! This function never stops the program. If an input is invalid, the returned object has
+   !! `status%ok()` false and a description in `status%msg`; the caller must check `status`.
       procedure(integrand) :: fu
          !! subroutine with the derivative \( u'(t,u) \)
       integer, intent(in) :: neq
@@ -187,21 +224,23 @@ contains
 
       self%fu => fu
 
-      if (neq > 0) then
-         self%neq = neq
-      else
-         call self%error_msg("Invalid input 'neq'. Valid range: neq >= 1.")
+      if (neq < 1) then
+         self%status = status_type(hrweno_invalid_argument, &
+                                   "Invalid input 'neq'. Valid range: neq >= 1.", &
+                                   "hrweno_tvdode::mstvd")
+         return
       end if
 
+      self%neq = neq
       self%order = 3
-
-      allocate (self%ui(self%neq), self%udot(self%neq), &
-                self%uold(self%neq, self%order + 1), self%udotold(self%neq, self%order + 1))
+      allocate (self%ui(neq), self%udot(neq), &
+                self%uold(neq, self%order + 1), self%udotold(neq, self%order + 1))
       self%istate = 1
+      self%status = status_type()
 
    end function mstvd_init
 
-   subroutine mstvd_integrate(self, u, t, tout, dt)
+   subroutine mstvd_integrate(self, u, t, tout, dt, status)
    !!   This subroutine implements a 5-step, 3rd order TVD multi-step method described
    !! in ICASE 97-65 (Shu, 1997). In theory, this method should have an efficiency 1.5 times
    !! higher than the RK method of the same order. However, in practice they appear to be
@@ -220,13 +259,29 @@ contains
       real(dp), intent(in) :: tout
          !! time where next output is desired
       real(dp), intent(in) :: dt
-         !! time step
+         !! time step; it must be the same in all calls, because the method uses the history
+         !! of the previous steps
+      type(status_type), intent(out), optional :: status
+         !! status: as in `rktvd%integrate`, plus `hrweno_invalid_argument` if `dt` differs from
+         !! the value used in the first call. If absent, an error stops the program.
 
       type(rktvd) :: ode_start
+      type(status_type) :: status_start
       integer :: i
+      logical :: valid
 
       ! Check input conditions
-      if (self%istate < 1) return
+      call status_reset(status)
+      call check_args(self, "hrweno_tvdode::mstvd%integrate", u, t, tout, dt, status, valid)
+      if (.not. valid) return
+      if (self%istate == 2) then
+         if (dt /= self%dt) then
+            call status_raise(hrweno_invalid_argument, "hrweno_tvdode::mstvd%integrate", &
+                              "Invalid input 'dt'. The time step of 'mstvd' must be constant.", &
+                              status)
+            return
+         end if
+      end if
       if (is_done(t, tout, dt)) return
 
       ! The first starting values must be computed with a single-step method: we chose
@@ -241,10 +296,17 @@ contains
          do i = (self%order + 1), 1, -1
             uold(:, i) = u
             call self%fu(t, u, udotold(:, i))
-            call ode_start%integrate(u, t, t + 2*dt, dt, itask=2)
+            call ode_start%integrate(u, t, t + 2*dt, dt, itask=2, status=status_start)
+            if (.not. status_start%ok()) then
+               call status_raise(status_start%code, "hrweno_tvdode::mstvd%integrate", &
+                                 "Failed to compute the starting values: "//status_start%msg, &
+                                 status)
+               return
+            end if
          end do
 
          self%fevals = ode_start%fevals
+         self%dt = dt
          self%istate = 2
 
       end if
@@ -284,17 +346,59 @@ contains
 
    end function is_done
 
-   pure subroutine error_msg(self, msg)
-   !! Error method.
-      class(tvdode), intent(inout) :: self
+   pure subroutine check_args(self, origin, u, t, tout, dt, status, valid)
+   !! Aux procedure to check the arguments common to the `integrate` methods. If an error is
+   !! found, it is reported through `status`, and `valid` is false.
+      class(tvdode), intent(in) :: self
          !! object
-      character(*), intent(in) :: msg
-         !! message
+      character(*), intent(in) :: origin
+         !! name of the calling procedure
+      real(dp), intent(in) :: u(:)
+         !! variables to integrate
+      real(dp), intent(in) :: t
+         !! current time
+      real(dp), intent(in) :: tout
+         !! time where next output is desired
+      real(dp), intent(in) :: dt
+         !! time step
+      type(status_type), intent(inout), optional :: status
+         !! status
+      logical, intent(out) :: valid
+         !! true if all arguments are valid
 
-      self%msg = msg
-      self%istate = -1
-      error stop self%msg
+      valid = .false.
 
-   end subroutine
+      if (.not. self%status%ok()) then
+         call status_raise(hrweno_invalid_state, origin, &
+                           "ode object not initialized or initialization failed.", status)
+         return
+      end if
+
+      if (size(u) /= self%neq) then
+         call status_raise(hrweno_size_mismatch, origin, "size(u) /= neq.", status)
+         return
+      end if
+
+      if (.not. (ieee_is_finite(t) .and. ieee_is_finite(tout))) then
+         call status_raise(hrweno_invalid_argument, origin, &
+                           "Invalid input 't' or 'tout': not finite.", status)
+         return
+      end if
+
+      if (.not. ieee_is_finite(dt)) then
+         call status_raise(hrweno_invalid_argument, origin, "Invalid input 'dt': not finite.", &
+                           status)
+         return
+      end if
+
+      if (dt == 0.0_dp) then
+         call status_raise(hrweno_no_progress, origin, "Invalid input 'dt'. Valid range: dt /= 0.", &
+                           status)
+         return
+      end if
+
+      valid = .true.
+
+   end subroutine check_args
 
 end module hrweno_tvdode

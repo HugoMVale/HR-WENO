@@ -1,7 +1,10 @@
 module test_tvdode
 !! Test for module 'tvdode' using test-drive.
    use iso_fortran_env, only: dp => real64, stderr => error_unit
+   use ieee_arithmetic, only: ieee_value, ieee_quiet_nan, ieee_positive_inf, ieee_is_finite
    use hrweno_tvdode, only: rktvd, mstvd
+   use hrweno_status, only: status_type, hrweno_ok, hrweno_invalid_argument, hrweno_size_mismatch, &
+                            hrweno_invalid_state, hrweno_no_progress
    use testdrive, only: new_unittest, unittest_type, error_type, check
    implicit none
    private
@@ -22,7 +25,9 @@ contains
 
       testsuite = [ &
                   new_unittest("rktvd", test_rktvd), &
-                  new_unittest("mstvd", test_mstvd) &
+                  new_unittest("mstvd", test_mstvd), &
+                  new_unittest("ode invalid inputs", test_ode_invalid_inputs), &
+                  new_unittest("ode integrate errors", test_ode_integrate_errors) &
                   ]
 
    end subroutine
@@ -115,5 +120,161 @@ contains
       real(dp) :: usol(size(u0))
       usol = u0*exp(a*(t - t0))
    end function
+
+   subroutine test_ode_invalid_inputs(error)
+   !! Invalid inputs must not stop the program: the object reports the error in 'status'.
+      type(error_type), allocatable, intent(out) :: error
+      type(rktvd) :: ode
+      type(mstvd) :: odems
+
+      ode = rktvd(fu, nu, 3)
+      call check(error, ode%status%code, hrweno_ok)
+      if (allocated(error)) return
+      call check(error, ode%status%ok(), .true.)
+      if (allocated(error)) return
+
+      ! A default-initialized object is not valid
+      block
+         type(rktvd) :: ode0
+         call check(error, ode0%status%code, hrweno_invalid_state)
+         if (allocated(error)) return
+      end block
+
+      ode = rktvd(fu, 0, 3)
+      call check(error, ode%status%code, hrweno_invalid_argument)
+      if (allocated(error)) return
+      call check(error, index(ode%status%msg, "neq") > 0, .true.)
+      if (allocated(error)) return
+
+      ode = rktvd(fu, nu, 0)
+      call check(error, ode%status%code, hrweno_invalid_argument)
+      if (allocated(error)) return
+      call check(error, index(ode%status%msg, "order") > 0, .true.)
+      if (allocated(error)) return
+
+      ode = rktvd(fu, nu, 4)
+      call check(error, ode%status%code, hrweno_invalid_argument)
+      if (allocated(error)) return
+
+      odems = mstvd(fu, nu)
+      call check(error, odems%status%code, hrweno_ok)
+      if (allocated(error)) return
+
+      odems = mstvd(fu, -1)
+      call check(error, odems%status%code, hrweno_invalid_argument)
+      if (allocated(error)) return
+      call check(error, index(odems%status%msg, "neq") > 0, .true.)
+
+   end subroutine test_ode_invalid_inputs
+
+   subroutine test_ode_integrate_errors(error)
+   !! 'integrate' must report errors through 'status', and leave 'u' and 't' untouched.
+      type(error_type), allocatable, intent(out) :: error
+      type(rktvd) :: ode, odebad
+      type(mstvd) :: odems
+      real(dp) :: u(nu), t, tout, dt, nan, inf
+      type(status_type) :: status
+
+      nan = ieee_value(1.0_dp, ieee_quiet_nan)
+      inf = ieee_value(1.0_dp, ieee_positive_inf)
+      ode = rktvd(fu, nu, 2)
+      u = 0.1_dp
+      t = 0.0_dp
+      tout = 1.0_dp
+      dt = 0.01_dp
+
+      ! Valid call
+      call ode%integrate(u, t, tout, dt, status=status)
+      call check(error, status%code, hrweno_ok)
+      if (allocated(error)) return
+      call check(error, status%ok(), .true.)
+      if (allocated(error)) return
+
+      ! Already beyond tout: nothing to do, not an error
+      u = 0.1_dp
+      t = 2.0_dp
+      call ode%integrate(u, t, tout, dt, status=status)
+      call check(error, status%code, hrweno_ok)
+      if (allocated(error)) return
+      call check(error, t, 2.0_dp)
+      if (allocated(error)) return
+      call check(error, all(u == 0.1_dp), .true.)
+      if (allocated(error)) return
+
+      ! Errors: status code, message, and no side effects
+      t = 0.0_dp
+      call expect(ode, u, t, tout, 0.0_dp, hrweno_no_progress)
+      if (allocated(error)) return
+      call expect(ode, u, t, tout, nan, hrweno_invalid_argument)
+      if (allocated(error)) return
+      call expect(ode, u, t, tout, inf, hrweno_invalid_argument)
+      if (allocated(error)) return
+      call expect(ode, u, nan, tout, dt, hrweno_invalid_argument)
+      if (allocated(error)) return
+      call expect(ode, u, t, nan, dt, hrweno_invalid_argument)
+      if (allocated(error)) return
+      call expect(ode, u(2:), t, tout, dt, hrweno_size_mismatch)
+      if (allocated(error)) return
+
+      call ode%integrate(u, t, tout, dt, itask=3, status=status)
+      call check(error, status%code, hrweno_invalid_argument)
+      if (allocated(error)) return
+      call check(error, index(status%msg, "itask") > 0, .true.)
+      if (allocated(error)) return
+
+      ! The object is still usable after an error
+      call ode%integrate(u, t, tout, dt, status=status)
+      call check(error, status%code, hrweno_ok)
+      if (allocated(error)) return
+
+      ! Failed object
+      odebad = rktvd(fu, 0, 3)
+      u = 0.1_dp
+      t = 0.0_dp
+      call expect(odebad, u, t, tout, dt, hrweno_invalid_state)
+      if (allocated(error)) return
+
+      ! mstvd: same checks, and the time step must be constant
+      odems = mstvd(fu, nu)
+      u = 0.1_dp
+      t = 0.0_dp
+      call odems%integrate(u, t, 0.5_dp, dt, status=status)
+      call check(error, status%code, hrweno_ok)
+      if (allocated(error)) return
+      call odems%integrate(u, t, 1.0_dp, dt, status=status)
+      call check(error, status%code, hrweno_ok)
+      if (allocated(error)) return
+      call odems%integrate(u, t, 1.5_dp, dt/2, status=status)
+      call check(error, status%code, hrweno_invalid_argument)
+      if (allocated(error)) return
+      call check(error, index(status%msg, "dt") > 0, .true.)
+      if (allocated(error)) return
+      call odems%integrate(u, t, 1.5_dp, 0.0_dp, status=status)
+      call check(error, status%code, hrweno_no_progress)
+
+   contains
+
+      subroutine expect(o, uu, tt, tto, ddt, code)
+         !! Call 'integrate' and check that it fails with 'code' without changing 'uu' and 'tt'.
+         class(rktvd), intent(inout) :: o
+         real(dp), intent(inout) :: uu(:)
+         real(dp), intent(inout) :: tt
+         real(dp), intent(in) :: tto, ddt
+         integer, intent(in) :: code
+         real(dp) :: uu0(size(uu)), tt0
+         uu0 = uu
+         tt0 = tt
+         call o%integrate(uu, tt, tto, ddt, status=status)
+         call check(error, status%code, code)
+         if (allocated(error)) return
+         call check(error, len_trim(status%msg) > 0, .true.)
+         if (allocated(error)) return
+         call check(error, maxval(abs(uu - uu0)), 0.0_dp, thr=0.0_dp)
+         if (allocated(error)) return
+         ! (tt0 can be NaN)
+         if (ieee_is_finite(tt0)) call check(error, tt, tt0, thr=0.0_dp)
+      end subroutine expect
+
+   end subroutine test_ode_integrate_errors
 
 end module test_tvdode

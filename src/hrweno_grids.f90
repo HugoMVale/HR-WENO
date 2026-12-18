@@ -2,8 +2,10 @@ module hrweno_grids
 !!   This module implements a convenience 1D grid class. The module is mostly indented to help
 !! write the examples. The WENO schemes themselves are completely independent from this module,
 !! so that they can be used anywhere.
-   
+
+   use ieee_arithmetic, only: ieee_is_finite
    use hrweno_kinds, only: dp
+   use hrweno_status, only: status_type, hrweno_invalid_argument, status_reset, status_raise
    implicit none
    private
 
@@ -37,7 +39,7 @@ module hrweno_grids
 
 contains
 
-   pure subroutine grid1_linear(self, xmin, xmax, ncells, name)
+   pure subroutine grid1_linear(self, xmin, xmax, ncells, name, status)
     !! Initialize **linear** grid. <br>
     !! Constant width: \( width(i) = width(i+1) \)
     !!
@@ -56,16 +58,32 @@ contains
         !! number of grid cells
       character(*), intent(in), optional :: name
         !! grid name (default="")
+      type(status_type), intent(out), optional :: status
+        !! status: `status%code` is `hrweno_ok` on success, `hrweno_invalid_argument` if an
+        !! input is invalid (the grid is then left unchanged). If absent, an error stops the
+        !! program.
 
       real(dp) :: xedges(0:ncells), rx
       integer :: i
 
+      call status_reset(status)
+
+      if (.not. (ieee_is_finite(xmin) .and. ieee_is_finite(xmax))) then
+         call status_raise(hrweno_invalid_argument, "hrweno_grids::grid1%linear", &
+                           "Invalid input 'xmin', 'xmax': not finite.", status)
+         return
+      end if
+
       ! Check input
       if (xmax <= xmin) then
-         error stop "Invalid input 'xmin', 'xmax'. Valid range: xmax > xmin."
+         call status_raise(hrweno_invalid_argument, "hrweno_grids::grid1%linear", &
+                           "Invalid input 'xmin', 'xmax'. Valid range: xmax > xmin.", status)
+         return
       end if
       if (ncells < 1) then
-         error stop "Invalid input 'ncells'. Valid range: ncells >= 1."
+         call status_raise(hrweno_invalid_argument, "hrweno_grids::grid1%linear", &
+                           "Invalid input 'ncells'. Valid range: ncells >= 1.", status)
+         return
       end if
 
       ! Compute mesh
@@ -79,7 +97,7 @@ contains
 
    end subroutine grid1_linear
 
-   pure subroutine grid1_bilinear(self, xmin, xcross, xmax, ncells, name)
+   pure subroutine grid1_bilinear(self, xmin, xcross, xmax, ncells, name, status)
     !! Initialize **bilinear** grid.
     !! Equivalent to 2 linear grids in series.
     !!
@@ -100,18 +118,36 @@ contains
         !! number of grid cells in range [xmin, xcross] and [xcross, xmax]
       character(*), intent(in), optional :: name
         !! grid name (default="")
+      type(status_type), intent(out), optional :: status
+        !! status: `status%code` is `hrweno_ok` on success, `hrweno_invalid_argument` if an
+        !! input is invalid (the grid is then left unchanged). If absent, an error stops the
+        !! program.
 
       real(dp) :: xedges(0:sum(ncells)), rx
       integer :: i
 
+      call status_reset(status)
+
+      if (.not. (ieee_is_finite(xmin) .and. ieee_is_finite(xcross) .and. ieee_is_finite(xmax))) then
+         call status_raise(hrweno_invalid_argument, "hrweno_grids::grid1%bilinear", &
+                           "Invalid input 'xmin', 'xcross', 'xmax': not finite.", status)
+         return
+      end if
+
       if (xcross <= xmin) then
-         error stop "Invalid input 'xmin', 'xcross'. Valid range: xcross > xmin."
+         call status_raise(hrweno_invalid_argument, "hrweno_grids::grid1%bilinear", &
+                           "Invalid input 'xmin', 'xcross'. Valid range: xcross > xmin.", status)
+         return
       end if
       if (xmax <= xcross) then
-         error stop "Invalid input 'xcross', 'xmax'. Valid range: xmax > xcross."
+         call status_raise(hrweno_invalid_argument, "hrweno_grids::grid1%bilinear", &
+                           "Invalid input 'xcross', 'xmax'. Valid range: xmax > xcross.", status)
+         return
       end if
       if (any(ncells < 1)) then
-         error stop "Invalid input 'ncells'. Valid range: ncells(i) >= 1."
+         call status_raise(hrweno_invalid_argument, "hrweno_grids::grid1%bilinear", &
+                           "Invalid input 'ncells'. Valid range: ncells(i) >= 1.", status)
+         return
       end if
 
       ! Compute mesh [xmin, xcross]
@@ -131,7 +167,7 @@ contains
 
    end subroutine grid1_bilinear
 
-   pure subroutine grid1_log(self, xmin, xmax, ncells, name)
+   pure subroutine grid1_log(self, xmin, xmax, ncells, name, status)
    !! Initialize **logarithmic** grid. <br>
    !! Equivalent to a linear grid in terms of \( y=\log(x) \).
    !!
@@ -145,19 +181,37 @@ contains
         !! number of grid cells
       character(*), intent(in), optional :: name
         !! grid name (default="")
+      type(status_type), intent(out), optional :: status
+        !! status: `status%code` is `hrweno_ok` on success, `hrweno_invalid_argument` if an
+        !! input is invalid (the grid is then left unchanged). If absent, an error stops the
+        !! program.
 
       real(dp) :: xedges(0:ncells), rx
       integer :: i
 
+      call status_reset(status)
+
+      if (.not. (ieee_is_finite(xmin) .and. ieee_is_finite(xmax))) then
+         call status_raise(hrweno_invalid_argument, "hrweno_grids::grid1%log", &
+                           "Invalid input 'xmin', 'xmax': not finite.", status)
+         return
+      end if
+
       ! Check input
       if (xmin <= 0.0_dp) then
-         error stop "Invalid input 'xmin'. Valid range: xmin > 0."
+         call status_raise(hrweno_invalid_argument, "hrweno_grids::grid1%log", &
+                           "Invalid input 'xmin'. Valid range: xmin > 0.", status)
+         return
       end if
       if (.not. (xmax > xmin)) then
-         error stop "Invalid input 'xmin', 'xmax'. Valid range: xmax > xmin."
+         call status_raise(hrweno_invalid_argument, "hrweno_grids::grid1%log", &
+                           "Invalid input 'xmin', 'xmax'. Valid range: xmax > xmin.", status)
+         return
       end if
       if (ncells < 1) then
-         error stop "Invalid input 'ncells'. Valid range: ncells >= 1."
+         call status_raise(hrweno_invalid_argument, "hrweno_grids::grid1%log", &
+                           "Invalid input 'ncells'. Valid range: ncells >= 1.", status)
+         return
       end if
 
       ! Compute mesh
@@ -172,7 +226,7 @@ contains
 
    end subroutine grid1_log
 
-   subroutine grid1_geometric(self, xmin, xmax, ratio, ncells, name)
+   pure subroutine grid1_geometric(self, xmin, xmax, ratio, ncells, name, status)
     !! Initialize **geometric** grid. <br>
     !! Geometrically increasing/decreasing width: \( width(i+1) = R \; width(i) \)
     !!
@@ -193,19 +247,37 @@ contains
         !! number of grid cells
       character(*), intent(in), optional :: name
         !! grid name (default="")
+      type(status_type), intent(out), optional :: status
+        !! status: `status%code` is `hrweno_ok` on success, `hrweno_invalid_argument` if an
+        !! input is invalid (the grid is then left unchanged). If absent, an error stops the
+        !! program.
 
       real(dp) :: xedges(0:ncells), s(0:ncells), q, w
       integer :: i
 
+      call status_reset(status)
+
+      if (.not. (ieee_is_finite(xmin) .and. ieee_is_finite(xmax) .and. ieee_is_finite(ratio))) then
+         call status_raise(hrweno_invalid_argument, "hrweno_grids::grid1%geometric", &
+                           "Invalid input 'xmin', 'xmax', 'ratio': not finite.", status)
+         return
+      end if
+
       ! Check input
       if (xmax <= xmin) then
-         error stop "Invalid input 'xmin', 'xmax'. Valid range: xmax > xmin."
+         call status_raise(hrweno_invalid_argument, "hrweno_grids::grid1%geometric", &
+                           "Invalid input 'xmin', 'xmax'. Valid range: xmax > xmin.", status)
+         return
       end if
       if (ratio <= 0.0_dp) then
-         error stop "Invalid input 'ratio'. Valid range: ratio > 0."
+         call status_raise(hrweno_invalid_argument, "hrweno_grids::grid1%geometric", &
+                           "Invalid input 'ratio'. Valid range: ratio > 0.", status)
+         return
       end if
       if (ncells < 1) then
-         error stop "Invalid input 'ncells'. Valid range: ncells >= 1."
+         call status_raise(hrweno_invalid_argument, "hrweno_grids::grid1%geometric", &
+                           "Invalid input 'ncells'. Valid range: ncells >= 1.", status)
+         return
       end if
 
       ! Compute mesh

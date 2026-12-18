@@ -2,10 +2,12 @@ module hrweno_weno
 !!   This module contains a collection of high-resolution weighted essentially non-oscillatory
 !! (WENO) schemes for *arbitrary* (uniform or non-uniform) finite volume/difference methods.
 !!   Source: ICASE 97-65 by Shu, 1997.
-   
+
+   use ieee_arithmetic, only: ieee_is_finite
    use hrweno_kinds, only: dp
-   use hrweno_status, only: hrweno_ok, hrweno_invalid_argument, hrweno_size_mismatch, &
-                            hrweno_invalid_state, status_reset, status_raise
+   use hrweno_status, only: status_type, hrweno_invalid_argument, &
+                            hrweno_size_mismatch, hrweno_invalid_state, &
+                            status_reset, status_raise
    implicit none
    private
 
@@ -25,11 +27,9 @@ module hrweno_weno
 
    type :: weno
    !! WENO class.
-      integer :: status = hrweno_invalid_state
-         !! status of the object: `hrweno_ok` if it was successfully initialized. Must be
-         !! checked by the caller after initialization.
-      character(:), allocatable :: msg
-         !! error message, if the initialization failed
+      type(status_type) :: status = status_type(hrweno_invalid_state, "object not initialized", "")
+         !! status of the object: `status%ok()` is true if it was successfully initialized.
+         !! Must be checked by the caller after initialization.
       integer :: ncells = 0
          !! number of cells
       integer :: k = 3
@@ -63,7 +63,7 @@ contains
    !!
    !! @note
    !! This function never stops the program. If an input is invalid, the returned object has
-   !! `status /= hrweno_ok` and a description in `msg`; the caller must check `status`.
+   !! `status%ok()` false and a description in `status%msg`; the caller must check `status`.
       integer, intent(in) :: ncells
          !! number of cells
       integer, intent(in), optional :: k
@@ -90,6 +90,10 @@ contains
       end if
 
       if (present(eps)) then
+         if (.not. ieee_is_finite(eps)) then
+            call fail("Invalid input 'eps'. Valid range: eps > epsilon.")
+            return
+         end if
          if (.not. (eps > epsilon(1.0_dp))) then
             call fail("Invalid input 'eps'. Valid range: eps > epsilon.")
             return
@@ -99,6 +103,10 @@ contains
       if (present(xedges)) then
          if (size(xedges) /= ncells + 1) then
             call fail("Invalid input 'xedges': size(xedges) /= ncells + 1.")
+            return
+         end if
+         if (.not. all(ieee_is_finite(xedges))) then
+            call fail("Invalid input 'xedges'. Valid range: strictly increasing values.")
             return
          end if
          if (.not. all(xedges(1:ncells) > xedges(0:ncells - 1))) then
@@ -133,20 +141,18 @@ contains
          self%uniform_grid = .true.
       end if
 
-      self%status = hrweno_ok
-      self%msg = ""
+      self%status = status_type()
 
    contains
 
       pure subroutine fail(text)
          character(*), intent(in) :: text
-         self%status = hrweno_invalid_argument
-         self%msg = text
+         self%status = status_type(hrweno_invalid_argument, text, "hrweno_weno::weno")
       end subroutine fail
 
    end function weno_init
 
-   pure subroutine weno_reconstruct(self, v, vl, vr, status, msg)
+   pure subroutine weno_reconstruct(self, v, vl, vr, status)
    !!   This subroutine implements the (2k-1)th order WENO method for *arbitrary* (uniform or
    !! non-uniform) finite volume/difference schemes described in ICASE 97-65 (Shu, 1997).
    !!   The method is applicable to scalar as well as multicomponent problems. In the later
@@ -177,24 +183,22 @@ contains
          !! vector(ncells) of reconstructed v at left boundary of cell i, \(v_{i-1/2}^+\)
       real(dp), intent(out) :: vr(:)
          !! vector(ncells) of reconstructed v at right boundary of cell i, \(v_{i+1/2}^-\)
-      integer, intent(out), optional :: status
-         !! status: `hrweno_ok` on success, `hrweno_invalid_state` if the object was not
-         !! successfully initialized, `hrweno_size_mismatch` if the size of an array is not
-         !! `ncells`. If absent, an error stops the program.
-      character(:), allocatable, intent(out), optional :: msg
-         !! error message
+      type(status_type), intent(out), optional :: status
+         !! status: `status%code` is `hrweno_ok` on success, `hrweno_invalid_state` if the
+         !! object was not successfully initialized, `hrweno_size_mismatch` if the size of an
+         !! array is not `ncells`. If absent, an error stops the program.
 
-      call status_reset(status, msg)
+      call status_reset(status)
 
-      if (self%status /= hrweno_ok) then
-         call status_raise(hrweno_invalid_state, &
-                           "weno object not initialized or initialization failed.", status, msg)
+      if (.not. self%status%ok()) then
+         call status_raise(hrweno_invalid_state, "hrweno_weno::reconstruct", &
+                           "weno object not initialized or initialization failed.", status)
          return
       end if
 
       if (size(v) /= self%ncells .or. size(vl) /= self%ncells .or. size(vr) /= self%ncells) then
-         call status_raise(hrweno_size_mismatch, &
-                           "size of 'v', 'vl' and 'vr' must be equal to 'ncells'.", status, msg)
+         call status_raise(hrweno_size_mismatch, "hrweno_weno::reconstruct", &
+                           "size of 'v', 'vl' and 'vr' must be equal to 'ncells'.", status)
          return
       end if
 
@@ -236,12 +240,12 @@ contains
             case (1)
                beta(0) = 0.0_dp
 
-            ! Equation 2.62
+               ! Equation 2.62
             case (2)
                beta(0) = (vext(i + 1) - vext(i))**2
                beta(1) = (vext(i) - vext(i - 1))**2
 
-            ! Equation 2.63
+               ! Equation 2.63
             case (3)
                beta(0) = 13.0_dp/12*(vext(i) - 2*vext(i + 1) + vext(i + 2))**2 &
                          + 1.0_dp/4*(3*vext(i) - 4*vext(i + 1) + vext(i + 2))**2

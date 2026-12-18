@@ -1,8 +1,9 @@
 module test_hrweno
 !! Test for module 'hrweno' using test-drive.
    use iso_fortran_env, only: dp => real64, stderr => error_unit
+   use ieee_arithmetic, only: ieee_value, ieee_quiet_nan
    use hrweno_weno, only: weno, c1, c2, c3
-   use hrweno_status, only: hrweno_ok, hrweno_invalid_argument, hrweno_size_mismatch, &
+   use hrweno_status, only: status_type, hrweno_ok, hrweno_invalid_argument, hrweno_size_mismatch, &
                             hrweno_invalid_state
    use testdrive, only: new_unittest, unittest_type, error_type, check
    implicit none
@@ -206,15 +207,15 @@ contains
 
       ! Valid object
       w = weno(nc, k=2, xedges=xedges)
-      call check(error, w%status, hrweno_ok)
+      call check(error, w%status%code, hrweno_ok)
       if (allocated(error)) return
-      call check(error, w%msg, "")
+      call check(error, len_trim(w%status%msg), 0)
       if (allocated(error)) return
 
       ! A default-initialized object is not valid
       block
          type(weno) :: w0
-         call check(error, w0%status, hrweno_invalid_state)
+         call check(error, w0%status%code, hrweno_invalid_state)
          if (allocated(error)) return
       end block
 
@@ -238,9 +239,19 @@ contains
       call check_failed(error, w, "eps")
       if (allocated(error)) return
 
+      w = weno(nc, eps=ieee_value(1.0_dp, ieee_quiet_nan))
+      call check_failed(error, w, "eps")
+      if (allocated(error)) return
+
       w = weno(nc, xedges=xedges(1:))
       call check_failed(error, w, "xedges")
       if (allocated(error)) return
+
+      xedges(2) = ieee_value(1.0_dp, ieee_quiet_nan)
+      w = weno(nc, xedges=xedges)
+      call check_failed(error, w, "xedges")
+      if (allocated(error)) return
+      xedges(2) = 2.0_dp
 
       xedges(3) = xedges(2)
       w = weno(nc, xedges=xedges)
@@ -253,9 +264,11 @@ contains
       type(weno), intent(in) :: w
       character(*), intent(in) :: what
 
-      call check(error, w%status, hrweno_invalid_argument)
+      call check(error, w%status%code, hrweno_invalid_argument)
       if (allocated(error)) return
-      call check(error, index(w%msg, what) > 0, .true.)
+      call check(error, index(w%status%msg, what) > 0, .true.)
+      if (allocated(error)) return
+      call check(error, index(w%status%origin, "weno") > 0, .true.)
       if (allocated(error)) return
       call check(error, allocated(w%cnu), .false.)
 
@@ -267,38 +280,37 @@ contains
       integer, parameter :: nc = 10
       type(weno) :: w, wbad
       real(dp) :: v(nc), vl(nc), vr(nc)
-      integer :: status
-      character(:), allocatable :: msg
+      type(status_type) :: status
 
       v = 1.0_dp
       w = weno(nc)
 
       ! Valid call: status is ok
-      call w%reconstruct(v, vl, vr, status, msg)
-      call check(error, status, hrweno_ok)
+      call w%reconstruct(v, vl, vr, status)
+      call check(error, status%code, hrweno_ok)
       if (allocated(error)) return
-      call check(error, msg, "")
+      call check(error, status%ok(), .true.)
       if (allocated(error)) return
 
       ! Wrong sizes
-      call w%reconstruct(v(2:), vl, vr, status, msg)
-      call check(error, status, hrweno_size_mismatch)
+      call w%reconstruct(v(2:), vl, vr, status)
+      call check(error, status%code, hrweno_size_mismatch)
       if (allocated(error)) return
-      call check(error, len(msg) > 0, .true.)
+      call check(error, len_trim(status%msg) > 0, .true.)
       if (allocated(error)) return
       call w%reconstruct(v, vl(2:), vr, status)
-      call check(error, status, hrweno_size_mismatch)
+      call check(error, status%code, hrweno_size_mismatch)
       if (allocated(error)) return
       call w%reconstruct(v, vl, vr(2:), status)
-      call check(error, status, hrweno_size_mismatch)
+      call check(error, status%code, hrweno_size_mismatch)
       if (allocated(error)) return
 
       ! Failed object
       wbad = weno(0)
-      call wbad%reconstruct(v, vl, vr, status, msg)
-      call check(error, status, hrweno_invalid_state)
+      call wbad%reconstruct(v, vl, vr, status)
+      call check(error, status%code, hrweno_invalid_state)
       if (allocated(error)) return
-      call check(error, len(msg) > 0, .true.)
+      call check(error, len_trim(status%msg) > 0, .true.)
 
    end subroutine test_weno_reconstruct_errors
 

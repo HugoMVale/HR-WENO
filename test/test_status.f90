@@ -1,7 +1,7 @@
 module test_status
 !! Test for module 'status' using test-drive.
-   use hrweno_status, only: hrweno_ok, hrweno_invalid_argument, hrweno_size_mismatch, &
-                            hrweno_invalid_state, hrweno_no_progress, &
+   use hrweno_status, only: status_type, hrweno_ok, hrweno_invalid_argument, &
+                            hrweno_size_mismatch, hrweno_invalid_state, hrweno_no_progress, &
                             status_text, status_reset, status_raise
    use testdrive, only: new_unittest, unittest_type, error_type, check
    implicit none
@@ -17,6 +17,7 @@ contains
 
       testsuite = [ &
                   new_unittest("status codes and text", test_codes), &
+                  new_unittest("status type", test_type), &
                   new_unittest("reset and raise", test_raise) &
                   ]
 
@@ -29,7 +30,7 @@ contains
                                         hrweno_no_progress]
       integer :: i, j
 
-      ! Success is zero, so that 'status /= 0' means failure
+      ! Success is zero, so that 'code /= 0' means failure
       call check(error, hrweno_ok, 0)
       if (allocated(error)) return
 
@@ -50,33 +51,63 @@ contains
 
    end subroutine test_codes
 
+   subroutine test_type(error)
+      type(error_type), allocatable, intent(out) :: error
+      type(status_type) :: st, st2
+
+      ! Default status is success, with empty message and origin
+      call check(error, st%code, hrweno_ok)
+      if (allocated(error)) return
+      call check(error, st%ok(), .true.)
+      if (allocated(error)) return
+      call check(error, len_trim(st%msg) + len_trim(st%origin), 0)
+      if (allocated(error)) return
+
+      ! Failure
+      st = status_type(hrweno_invalid_argument, "bad k", "mod::proc")
+      call check(error, st%ok(), .false.)
+      if (allocated(error)) return
+
+      ! A status can be copied and compared by value (no pointers or allocatables)
+      st2 = st
+      st = status_type()
+      call check(error, st2%code, hrweno_invalid_argument)
+      if (allocated(error)) return
+      call check(error, trim(st2%msg), "bad k")
+      if (allocated(error)) return
+      call check(error, trim(st2%origin), "mod::proc")
+      if (allocated(error)) return
+
+      ! Over-long messages are truncated, not rejected
+      st = status_type(hrweno_invalid_argument, repeat("x", 1000), repeat("y", 1000))
+      call check(error, st%code, hrweno_invalid_argument)
+      if (allocated(error)) return
+      call check(error, len_trim(st%msg) > 0 .and. len_trim(st%origin) > 0, .true.)
+
+   end subroutine test_type
+
    subroutine test_raise(error)
       type(error_type), allocatable, intent(out) :: error
-      integer :: status
-      character(:), allocatable :: msg
+      type(status_type) :: status
 
-      ! Reset: success state
-      status = -99
-      call status_reset(status, msg)
-      call check(error, status, hrweno_ok)
+      ! Reset: success state, whatever it was before
+      status = status_type(hrweno_no_progress, "old", "old")
+      call status_reset(status)
+      call check(error, status%ok(), .true.)
       if (allocated(error)) return
-      call check(error, msg, "")
-      if (allocated(error)) return
-
-      ! Raise with status and msg present: returns code and detail, does not stop
-      call status_raise(hrweno_invalid_argument, "Invalid input 'k'.", status, msg)
-      call check(error, status, hrweno_invalid_argument)
-      if (allocated(error)) return
-      call check(error, msg, "Invalid input 'k'.")
+      call check(error, len_trim(status%msg) + len_trim(status%origin), 0)
       if (allocated(error)) return
 
-      ! Raise with status only: the message is optional
-      status = hrweno_ok
-      call status_raise(hrweno_size_mismatch, "size(v) /= ncells", status=status)
-      call check(error, status, hrweno_size_mismatch)
+      ! Raise with status present: returns code, origin and detail, does not stop
+      call status_raise(hrweno_invalid_argument, "hrweno_weno::weno", "Invalid input 'k'.", status)
+      call check(error, status%code, hrweno_invalid_argument)
+      if (allocated(error)) return
+      call check(error, trim(status%origin), "hrweno_weno::weno")
+      if (allocated(error)) return
+      call check(error, trim(status%msg), "Invalid input 'k'.")
       if (allocated(error)) return
 
-      ! Reset and raise are also fine without any optional argument being used by the caller
+      ! Reset without status is a no-op
       call status_reset()
 
       ! Note: the fallback without 'status' stops the program and cannot be tested here.

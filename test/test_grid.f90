@@ -1,7 +1,9 @@
 module test_grid
     !! Test for module 'grid' using test-drive.
    use iso_fortran_env, only: dp => real64, stderr => error_unit
+   use ieee_arithmetic, only: ieee_value, ieee_quiet_nan, ieee_positive_inf
    use hrweno_grids, only: grid1
+   use hrweno_status, only: status_type, hrweno_ok, hrweno_invalid_argument
    use testdrive, only: new_unittest, unittest_type, error_type, check
    implicit none
    private
@@ -25,7 +27,8 @@ contains
                   new_unittest("bilinear", test_bilinear), &
                   new_unittest("copy is independent", test_copy), &
                   new_unittest("reinit with another grid type", test_reinit), &
-                  new_unittest("geometric limiting cases", test_geometric_limits) &
+                  new_unittest("geometric limiting cases", test_geometric_limits), &
+                  new_unittest("invalid inputs", test_invalid_inputs) &
                   ]
 
    end subroutine
@@ -270,5 +273,108 @@ contains
       call check(error, gx%edges(2000), xmax)
 
    end subroutine test_geometric_limits
+
+   subroutine test_invalid_inputs(error)
+   !! Invalid inputs must not stop the program: the error is returned in 'status' and the grid
+   !! is left unchanged.
+      type(error_type), allocatable, intent(out) :: error
+      type(grid1) :: g, gref
+      real(dp) :: nan, inf
+      type(status_type) :: status
+
+      nan = ieee_value(1.0_dp, ieee_quiet_nan)
+      inf = ieee_value(1.0_dp, ieee_positive_inf)
+
+      ! Valid calls: status ok, empty message
+      call g%linear(1.0_dp, 2.0_dp, 5, name="g", status=status)
+      call check(error, status%code, hrweno_ok)
+      if (allocated(error)) return
+      call check(error, status%ok(), .true.)
+      if (allocated(error)) return
+      call gref%linear(1.0_dp, 2.0_dp, 5, name="g")
+
+      ! linear
+      call g%linear(2.0_dp, 1.0_dp, 5, status=status)
+      call expect(error, g, gref, status, "xmax")
+      if (allocated(error)) return
+      call g%linear(1.0_dp, 2.0_dp, 0, status=status)
+      call expect(error, g, gref, status, "ncells")
+      if (allocated(error)) return
+      call g%linear(nan, 2.0_dp, 5, status=status)
+      call expect(error, g, gref, status, "finite")
+      if (allocated(error)) return
+      call g%linear(1.0_dp, inf, 5, status=status)
+      call expect(error, g, gref, status, "finite")
+      if (allocated(error)) return
+
+      ! bilinear
+      call g%bilinear(1.0_dp, 1.0_dp, 3.0_dp, [2, 2], status=status)
+      call expect(error, g, gref, status, "xcross")
+      if (allocated(error)) return
+      call g%bilinear(1.0_dp, 2.0_dp, 2.0_dp, [2, 2], status=status)
+      call expect(error, g, gref, status, "xmax")
+      if (allocated(error)) return
+      call g%bilinear(1.0_dp, 2.0_dp, 3.0_dp, [2, 0], status=status)
+      call expect(error, g, gref, status, "ncells")
+      if (allocated(error)) return
+      call g%bilinear(1.0_dp, nan, 3.0_dp, [2, 2], status=status)
+      call expect(error, g, gref, status, "finite")
+      if (allocated(error)) return
+
+      ! log
+      call g%log(0.0_dp, 2.0_dp, 5, status=status)
+      call expect(error, g, gref, status, "xmin")
+      if (allocated(error)) return
+      call g%log(2.0_dp, 1.0_dp, 5, status=status)
+      call expect(error, g, gref, status, "xmax")
+      if (allocated(error)) return
+      call g%log(1.0_dp, 2.0_dp, -1, status=status)
+      call expect(error, g, gref, status, "ncells")
+      if (allocated(error)) return
+      call g%log(1.0_dp, nan, 5, status=status)
+      call expect(error, g, gref, status, "finite")
+      if (allocated(error)) return
+
+      ! geometric
+      call g%geometric(2.0_dp, 1.0_dp, 1.1_dp, 5, status=status)
+      call expect(error, g, gref, status, "xmax")
+      if (allocated(error)) return
+      call g%geometric(1.0_dp, 2.0_dp, 0.0_dp, 5, status=status)
+      call expect(error, g, gref, status, "ratio")
+      if (allocated(error)) return
+      call g%geometric(1.0_dp, 2.0_dp, 1.1_dp, 0, status=status)
+      call expect(error, g, gref, status, "ncells")
+      if (allocated(error)) return
+      call g%geometric(1.0_dp, 2.0_dp, nan, 5, status=status)
+      call expect(error, g, gref, status, "finite")
+      if (allocated(error)) return
+
+      ! The status is also returned for a failure without any other optional argument
+      call g%linear(1.0_dp, 2.0_dp, 0, status=status)
+      call check(error, status%code, hrweno_invalid_argument)
+
+   end subroutine test_invalid_inputs
+
+   subroutine expect(error, g, gref, status, what)
+   !! Check that a call failed with 'hrweno_invalid_argument', mentioning 'what', and that the
+   !! grid is the same as 'gref'.
+      type(error_type), allocatable, intent(out) :: error
+      type(grid1), intent(in) :: g, gref
+      type(status_type), intent(in) :: status
+      character(*), intent(in) :: what
+
+      call check(error, status%code, hrweno_invalid_argument)
+      if (allocated(error)) return
+      call check(error, index(status%origin, "grid1") > 0, .true.)
+      if (allocated(error)) return
+      call check(error, index(status%msg, what) > 0, .true.)
+      if (allocated(error)) return
+      call check(error, g%ncells, gref%ncells)
+      if (allocated(error)) return
+      call check(error, g%scale, gref%scale)
+      if (allocated(error)) return
+      call check(error, g%edges, gref%edges, thr=0.0_dp)
+
+   end subroutine expect
 
 end module test_grid
