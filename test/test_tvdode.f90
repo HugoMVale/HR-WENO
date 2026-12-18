@@ -468,6 +468,30 @@ contains
       call expect(odebad, u, t, tout, dt, hrweno_invalid_state)
       if (allocated(error)) return
 
+      ! 'dt' too small to change 't': error instead of an endless loop, in both directions
+      t = 1.0_dp
+      call expect(ode, u, t, 2.0_dp, 1e-17_dp, hrweno_no_progress)
+      if (allocated(error)) return
+      call expect(ode, u, t, -2.0_dp, -1e-17_dp, hrweno_no_progress)
+      if (allocated(error)) return
+      ! 't' can change at first, but not near 'tout'
+      t = 0.0_dp
+      call expect(ode, u, t, 1.0_dp, 1e-17_dp, hrweno_no_progress)
+      if (allocated(error)) return
+      ! With 'itask = 2', 'tout' is irrelevant
+      call ode%integrate(u, t, huge(1.0_dp), dt, itask=2, status=status)
+      call check(error, status%code, hrweno_ok)
+      if (allocated(error)) return
+      call check(error, t, dt, thr=0.0_dp)
+      if (allocated(error)) return
+      odems = mstvd(fu, nu)
+      t = 1.0_dp
+      call odems%integrate(u, t, 2.0_dp, 1e-17_dp, status=status)
+      call check(error, status%code, hrweno_no_progress)
+      if (allocated(error)) return
+      call check(error, t, 1.0_dp, thr=0.0_dp)
+      if (allocated(error)) return
+
       ! mstvd: same checks, and the time step must be constant
       odems = mstvd(fu, nu)
       u = 0.1_dp

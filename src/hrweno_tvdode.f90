@@ -141,11 +141,11 @@ contains
          !! 1 normal integration until tout (default);
          !! 2 single full `dt` step (`tout` is not enforced).
       type(status_type), intent(out), optional :: status
-         !! Status: `status%code` is `hrweno_ok` on success; `hrweno_invalid_state` if the
-         !! object was not successfully initialized; `hrweno_size_mismatch` if
+         !! Returned status: `status%code` is `hrweno_ok` on success; `hrweno_invalid_state` if
+         !! the object was not successfully initialized; `hrweno_size_mismatch` if
          !! `size(u) /= neq`; `hrweno_invalid_argument` if `t`, `tout` or `dt` are not finite or
-         !! `itask` is invalid; `hrweno_no_progress` if `dt = 0`. If absent, an error stops the
-         !! program.
+         !! `itask` is invalid; `hrweno_no_progress` if `dt` is zero or too small to
+         !! change \(t\). If absent, an error stops the program.
 
       integer :: itask_
       logical :: valid, last
@@ -165,6 +165,13 @@ contains
          itask_ = itask
       end if
       if (is_done(t, tout, dt)) return
+      if (itask_ == 1) then
+         call check_step("hrweno_tvdode::rktvd%integrate", max(abs(t), abs(tout)), dt, &
+                         status, valid)
+      else
+         call check_step("hrweno_tvdode::rktvd%integrate", abs(t), dt, status, valid)
+      end if
+      if (.not. valid) return
 
       ! Algorthm selection
       associate (ui => self%ui, udot => self%udot)
@@ -281,7 +288,7 @@ contains
          !! Time step; it must be the same in all calls (unless `reset` is called), because the
          !! method uses the history of the previous steps.
       type(status_type), intent(out), optional :: status
-         !! Status: as in `rktvd%integrate`, plus `hrweno_invalid_argument` if `dt` differs from
+         !! Returned status: as in `rktvd%integrate`, plus `hrweno_invalid_argument` if `dt` differs from
          !! the value used in the first call, or `t` from the value returned by the last call. If
          !! absent, an error stops the program.
 
@@ -308,6 +315,11 @@ contains
             return
          end if
       end if
+
+      if (is_done(t, tout, dt) .or. t == tout) return
+      call check_step("hrweno_tvdode::mstvd%integrate", max(abs(t), abs(tout)), dt, &
+                      status, valid)
+      if (.not. valid) return
 
       associate (ui => self%ui, udot => self%udot, uold => self%uold, udotold => self%udotold)
       do
@@ -464,5 +476,27 @@ contains
       valid = .true.
 
    end subroutine check_args
+
+   pure subroutine check_step(origin, tmax, dt, status, valid)
+   !! Aux procedure to check that the time step is large enough to change the time. Otherwise,
+   !! the integration would never end.
+      character(*), intent(in) :: origin
+         !! Name of the calling procedure.
+      real(dp), intent(in) :: tmax
+         !! Largest absolute value of the time during the integration.
+      real(dp), intent(in) :: dt
+         !! Time step.
+      type(status_type), intent(inout), optional :: status
+         !! Status.
+      logical, intent(out) :: valid
+         !! True if the time step is valid.
+
+      valid = abs(dt) >= spacing(tmax)
+      if (.not. valid) then
+         call status_raise(hrweno_no_progress, origin, &
+                           "Invalid input 'dt'. Too small compared to 't' or 'tout'.", status)
+      end if
+
+   end subroutine check_step
 
 end module hrweno_tvdode
