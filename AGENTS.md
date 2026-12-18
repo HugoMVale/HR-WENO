@@ -57,4 +57,4 @@ API docs: `ford ./api-doc-ford.md` (output in `_site/`, generated, do not edit).
 
 - Do not edit `_site/`, `build/`, or generated output data.
 - Changing `fpm.toml` dependencies or CI workflows is allowed, but ask for confirmation first.
-- Do not commit unless asked. Work is done on branch `next`, which is merged into `main` through a PR; never push to `main` directly.
+- Do not commit unless asked. Work is done on a separate branch, created from an up-to-date `main` and merged into it through a PR (the branch is deleted after merging); never push to `main` directly.
