@@ -49,7 +49,7 @@ contains
          myweno = weno(nc, k, eps=1e-6_dp)
 
          ! Set cell average value
-         ! Just a reactangular pulse __|¯¯|__
+         ! Just a rectangular pulse __|¯¯|__
          v = 0
          v(nc/3:2*nc/3) = 1
 
@@ -84,7 +84,7 @@ contains
       real(dp) :: rtol, xmin, xmax
       integer :: i, k
 
-      ! Allocate and define an abritrary uniform grid
+      ! Allocate and define an arbitrary uniform grid
       xmin = 0.0_dp
       xmax = 3.0_dp
       do i = 0, nc
@@ -128,7 +128,7 @@ contains
       real(dp) :: atol, xmin, xmax
       integer :: i, k
 
-      ! Allocate and define an abritrary non-uniform grid
+      ! Allocate and define an arbitrary non-uniform grid
       xmin = 0.0_dp
       xmax = 1.0_dp
       do i = 0, nc
@@ -144,7 +144,7 @@ contains
          myweno = weno(nc, k, xedges=xedges)
 
          ! Set cell average value
-         ! Just a reactangular pulse __|¯¯|__
+         ! Just a rectangular pulse __|¯¯|__
          v = 0
          v(nc/3:2*nc/3) = 1
 
