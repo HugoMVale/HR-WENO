@@ -33,9 +33,10 @@ module hrweno_weno
       integer :: ncells = 0
          !! Number of cells.
       integer :: k = 3
-         !! Order of reconstruction within the cell (k = 1, 2 or 3).
+         !! Number of cells per candidate stencil (k = 1, 2 or 3). The order of the method is
+         !! (2k - 1).
       real(dp) :: eps = 1e-6_dp
-         !! Numerical smoothing factor.
+         !! Numerical smoothing factor, see `reconstruct`.
       real(dp), allocatable, private :: d(:)
          !! Array of constants.
       real(dp), allocatable, private :: c(:, :)
@@ -72,7 +73,8 @@ contains
          !! (2k - 1) is the order of reconstruction within the cell (1 <= k <= 3). By default,
          !! k = 3, i.e. 5th order reconstruction.
       real(dp), intent(in), optional :: eps
-         !! Numerical smoothing factor (default=1e-6).
+         !! Numerical smoothing factor (default=1e-6). It should scale with the square of the
+         !! magnitude of the data, see `reconstruct`.
       real(dp), intent(in), optional :: xedges(0:)
          !! Vector(0:ncells) of cell edges, strictly increasing;
          !! xedges(i) is the value of x at the right boundary of cell i, \( x_{i+1/2} \);
@@ -157,9 +159,9 @@ contains
    pure subroutine weno_reconstruct(self, v, vl, vr, status)
    !!   This subroutine implements the (2k-1)th order WENO method for *arbitrary* (uniform or
    !! non-uniform) finite volume/difference schemes described in ICASE 97-65 (Shu, 1997).
-   !!   The method is applicable to scalar as well as multicomponent problems. In the later
+   !!   The method is applicable to scalar as well as multicomponent problems. In the latter
    !! case, the reconstruction is applied in a component-by-component fashion.
-   !!   The scheme below depics a generic finite *volume* discretization and the notation
+   !!   The scheme below depicts a generic finite *volume* discretization and the notation
    !! used (see Arguments).
    !!```
    !! --0--|--1--| ...  |--(i-1)--|-------(i)-------|--(i+1)--| .... |--nc--|--(ncells+1)---
@@ -169,6 +171,25 @@ contains
    !!```
    !!   The procedure can equally be used for finite difference methods. In that case, 'v'
    !! is not the average cell value, but rather the flux! See section 2.3.2, page 22.
+   !!
+   !! @note
+   !!   The order (2k-1) is only reached on uniform grids, or approached on smoothly varying
+   !! grids. The linear weights and the smoothness indicators are those of a uniform grid, so
+   !! that the order decreases to k on irregular grids.
+   !!
+   !! @note
+   !!   Beyond the domain, 'v' is assumed constant and equal to the value of the first/last
+   !! cell. Therefore, the reconstruction is only 1st order in the (k-1) cells next to each
+   !! boundary. To avoid this, include (k-1) ghost cells on each side in 'v' (and in 'ncells'
+   !! and 'xedges'), with values according to the boundary conditions, and ignore the results in
+   !! those cells.
+   !!
+   !! @note
+   !!   The smoothness indicators are proportional to the square of 'v', and they are compared
+   !! with 'eps'. If 'v' is much smaller than 1, the default 'eps' dominates and the scheme
+   !! oscillates near discontinuities. Use, e.g., `eps = 1e-6*V**2`, where V is the
+   !! typical magnitude of 'v', or scale 'v' to be of order 1 (required if V < 1e-5, because
+   !! 'eps' must be larger than the machine epsilon).
    !!
    !! @note
    !!   For a scalar 1D problem, this procedure is called once per time step. In contrast,
@@ -285,7 +306,7 @@ contains
    !! with non-uniform grids.
    !!
    !! @note
-   !!   This procedure is only called a very small of times (as many as the number of spatial
+   !!   This procedure is only called a small number of times (as many as the number of spatial
    !! dimensions) at the *start* of the simulation. So, there is no point in doing complex
    !! optimizations.
       class(weno), intent(inout) :: self
