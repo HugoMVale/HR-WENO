@@ -287,7 +287,7 @@ contains
          !! Vector(0:nc) of cell edges.
 
       real(dp) :: prod1, prod2, sum1, sum2, dx
-      real(dp), target :: xext(0 - (self%k + 1):self%ncells + (self%k + 1))
+      real(dp), allocatable, target :: xext(:)
       real(dp), dimension(:), pointer :: xl, xr
       integer :: i, j, l, ng, m, q, r
 
@@ -295,6 +295,7 @@ contains
 
          ! Allocate extended grid with (k+1) ghost cells on each side
          ng = k + 1
+         allocate (xext(0 - ng:nc + ng))
          xext(0:nc) = xedges
 
          ! Extend to the left linearly
