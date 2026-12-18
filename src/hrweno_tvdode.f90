@@ -1,7 +1,7 @@
 module hrweno_tvdode
 !!   This module contains two total variation diminishing (TVD) high-order schemes for solving
 !! initial value problems. It is very important to use TVD schemes for time integration. Even
-!! with a TVD spacial discretization, if the time discretization is done by a non-TVD method,
+!! with a TVD spatial discretization, if the time discretization is done by a non-TVD method,
 !! the result may be oscillatory.
 !!   Source: ICASE 97-65 by Shu, 1997.
 
@@ -173,7 +173,7 @@ contains
       end if
       if (.not. valid) return
 
-      ! Algorthm selection
+      ! Algorithm selection
       associate (ui => self%ui, udot => self%udot)
          select case (self%order)
 
@@ -288,9 +288,9 @@ contains
          !! Time step; it must be the same in all calls (unless `reset` is called), because the
          !! method uses the history of the previous steps.
       type(status_type), intent(out), optional :: status
-         !! Returned status: as in `rktvd%integrate`, plus `hrweno_invalid_argument` if `dt` differs from
-         !! the value used in the first call, or `t` from the value returned by the last call. If
-         !! absent, an error stops the program.
+         !! Returned status: as in `rktvd%integrate`, plus `hrweno_invalid_argument` if `dt`
+         !! differs from the value used in the first call, or `t` from the value returned by the
+         !! last call. If absent, an error stops the program.
 
       type(rktvd) :: ode_start
       type(status_type) :: status_start
