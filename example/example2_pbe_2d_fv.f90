@@ -12,22 +12,21 @@ program example_pbe_2d_fv
 !!   In this particular example, we use the 3rd order 'mstvd' ode solver. The reconstruction
 !! is done with the 5th order WENO scheme; to try other orders, we can change the parameter 'k'
 !! below.
-   use, intrinsic :: iso_fortran_env, only: stderr => error_unit, stdout => output_unit
-   use hrweno_kinds, only: rk
+   
+   use iso_fortran_env, only: dp => real64, stderr => error_unit, stdout => output_unit
    use hrweno_tvdode, only: mstvd
    use hrweno_weno, only: weno
    use hrweno_fluxes, only: godunov
    use hrweno_grids, only: grid1
-   use stdlib_strings, only: to_string
    ! use omp_lib
    implicit none
 
    integer, parameter :: nc(2) = [250, 250], k = 3
-   real(rk) :: u(product(nc))
+   real(dp) :: u(product(nc))
    type(grid1) :: gx(2)
    type(weno) :: myweno(2)
    type(mstvd) :: ode
-   real(rk) :: dt, time, time_out, time_start, time_end
+   real(dp) :: dt, time, time_out, time_start, time_end
    integer :: num_time_points, ii, jj
 
    ! OMP settings
@@ -35,12 +34,12 @@ program example_pbe_2d_fv
 
    ! Define grids for x1 and x2
    ! In this example, we use linear grids, but any smooth grid can be used
-   call gx(1)%linear(xmin=0.0_rk, xmax=10.0_rk, ncells=nc(1))
-   call gx(2)%linear(xmin=0.0_rk, xmax=10.0_rk, ncells=nc(2))
+   call gx(1)%linear(xmin=0.0_dp, xmax=10.0_dp, ncells=nc(1))
+   call gx(2)%linear(xmin=0.0_dp, xmax=10.0_dp, ncells=nc(2))
 
    ! Init weno objects
-   myweno(1) = weno(ncells=nc(1), k=k, eps=1e-6_rk)
-   myweno(2) = weno(ncells=nc(2), k=k, eps=1e-6_rk)
+   myweno(1) = weno(ncells=nc(1), k=k, eps=1e-6_dp)
+   myweno(2) = weno(ncells=nc(2), k=k, eps=1e-6_dp)
 
    ! Open file where results will be stored
    call output(1)
@@ -53,9 +52,9 @@ program example_pbe_2d_fv
    ! Call ODE time solver
    ode = mstvd(rhs, size(u))
 
-   time_start = 0.0_rk
-   time_end = 5.0_rk
-   dt = 5e-3_rk
+   time_start = 0.0_dp
+   time_end = 5.0_dp
+   dt = 5e-3_dp
 
    time = time_start
    num_time_points = 100
@@ -80,15 +79,15 @@ contains
    !! values of 'u' at the left and right cell boundaries along each dimension. Second, we use
    !! a suitable flux method (e.g., Godunov, Lax-Friedrichs) to compute the flux from the
    !! reconstructed 'u' values.
-      real(rk), intent(in) :: t
-         !! time variable
-      real(rk), intent(in) :: v(:)
-         !! vector(N) with v(z,t) values
-      real(rk), intent(out) :: vdot(:)
-         !! vector(N) with v'(z,t) values
+      real(dp), intent(in) :: t
+         !! Time variable.
+      real(dp), intent(in) :: v(:)
+         !! Vector(N) with v(z,t) values.
+      real(dp), intent(out) :: vdot(:)
+         !! Vector(N) with v'(z,t) values.
 
-      real(rk) :: vl1(nc(1)), vl2(nc(2)), vr1(nc(1)), vr2(nc(2))
-      real(rk) :: fedges1(0:nc(1), 0:nc(2)), fedges2(0:nc(2), 0:nc(1))
+      real(dp) :: vl1(nc(1)), vl2(nc(2)), vr1(nc(1)), vr2(nc(2))
+      real(dp) :: fedges1(0:nc(1), 0:nc(2)), fedges2(0:nc(2), 0:nc(1))
       integer :: i, j
 
       ! Fluxes along x1 and x2 at interior cell boundaries
@@ -128,41 +127,41 @@ contains
 
    end subroutine rhs
 
-   pure real(rk) function flux1(v, x, t)
+   pure real(dp) function flux1(v, x, t)
    !! Flux function along x1.
-      real(rk), intent(in) :: v
-         !! function v(z,t)
-      real(rk), intent(in) :: x(:)
-         !! vector of internal coordinates
-      real(rk), intent(in) :: t
-         !! time
+      real(dp), intent(in) :: v
+         !! Function v(z,t).
+      real(dp), intent(in) :: x(:)
+         !! Vector of internal coordinates.
+      real(dp), intent(in) :: t
+         !! Time.
 
       flux1 = v !*x(1)**2
 
    end function flux1
 
-   pure real(rk) function flux2(v, x, t)
+   pure real(dp) function flux2(v, x, t)
    !! Flux function along x2.
-      real(rk), intent(in) :: v
-         !! function v(z,t)
-      real(rk), intent(in) :: x(:)
-         !! vector of internal coordinates
-      real(rk), intent(in) :: t
-         !! time
+      real(dp), intent(in) :: v
+         !! Function v(z,t).
+      real(dp), intent(in) :: x(:)
+         !! Vector of internal coordinates.
+      real(dp), intent(in) :: t
+         !! Time.
 
       flux2 = v !*x(1)*x(2)
 
    end function flux2
 
-   pure real(rk) function ic(x)
+   pure real(dp) function ic(x)
    !! Initial condition. Here we used rectangular pulse in both coordinates.
-      real(rk), intent(in) :: x(2)
-         !! vector of internal coordinates
+      real(dp), intent(in) :: x(2)
+         !! Vector of internal coordinates.
 
-      if ((x(1) >= 1.0_rk .and. x(1) <= 3.0_rk) .and. (x(2) >= 1.0_rk .and. x(2) <= 3.0_rk)) then
-         ic = 1.0_rk
+      if ((x(1) >= 1.0_dp .and. x(1) <= 3.0_dp) .and. (x(2) >= 1.0_dp .and. x(2) <= 3.0_dp)) then
+         ic = 1.0_dp
       else
-         ic = 0.0_rk
+         ic = 0.0_dp
       end if
 
    end function ic
@@ -170,10 +169,10 @@ contains
    subroutine output(action)
    !! Auxiliary routine to save results to file.
       integer, intent(in) :: action
-         !! parameter to select output action
+         !! Parameter to select output action.
 
-      character(*), parameter :: folder = ".\output\example2\"
-      real(rk) :: time_elapsed
+      character(*), parameter :: folder = "output/example2/"
+      real(dp) :: time_elapsed
       integer, save :: funit_x(size(nc)) = 0, funit_u = 0
       integer :: i, j
 
@@ -187,7 +186,7 @@ contains
          
          ! Write grid
          do concurrent(j=1:size(nc))
-            open (newunit=funit_x(j), file=folder//"x"//to_string(j)//".txt", &
+            open (newunit=funit_x(j), file=folder//"x"//itoa(j)//".txt", &
                   status="replace", action="write", position="rewind")
 
             write (funit_x(j), '(a5, 2(1x, a15))') "i", "x(i)", "dx(i)"
@@ -204,7 +203,7 @@ contains
 
          write (funit_u, '(a16)', advance="no") "t"
          do i = 1, size(u)
-            write (funit_u, '(1x, a16)', advance="no") "u("//to_string(i)//")"
+            write (funit_u, '(1x, a16)', advance="no") "u("//itoa(i)//")"
          end do
          write (funit_u, *) ""
 
@@ -231,8 +230,8 @@ contains
 
    subroutine timer(res)
       !! Quick and dirty timer
-      real(rk), intent(out), optional :: res
-      real(rk) :: res_
+      real(dp), intent(out), optional :: res
+      real(dp) :: res_
       logical, save :: first_call = .true.
       integer, save :: values_previous(8)
       integer :: values_now(8), delta(8)
@@ -244,12 +243,21 @@ contains
       end if
 
       delta = values_now - values_previous
-      res_ = 1.0_rk*delta(3)*24*60**2 + 1.0_rk*delta(5)*60**2 + 1.0_rk*delta(6)*60 &
-            + 1.0_rk*delta(7) + 1.0_rk*delta(8)/1000
+      res_ = 1.0_dp*delta(3)*24*60**2 + 1.0_dp*delta(5)*60**2 + 1.0_dp*delta(6)*60 &
+            + 1.0_dp*delta(7) + 1.0_dp*delta(8)/1000
       
       if (present(res)) res = res_
 
    end subroutine
+
+   pure function itoa(i) result(s)
+   !! Convert integer to left-adjusted string.
+      integer, intent(in) :: i
+      character(:), allocatable :: s
+      character(range(i) + 2) :: buffer
+      write (buffer, '(i0)') i
+      s = trim(buffer)
+   end function itoa
 
 end program example_pbe_2d_fv
 

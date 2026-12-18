@@ -1,25 +1,20 @@
-! This file is part of test-drive.
-! SPDX-Identifier: Apache-2.0 OR MIT
+! SPDX-License-Identifier: MIT
 !
-! Licensed under either of Apache License, Version 2.0 or MIT license
-! at your option; you may not use this file except in compliance with
-! the License.
-!
-! Unless required by applicable law or agreed to in writing, software
-! distributed under the License is distributed on an "AS IS" BASIS,
-! WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-! See the License for the specific language governing permissions and
-! limitations under the License.
+! This file is derived from the test-drive driver template
+! (https://github.com/fortran-lang/test-drive), which is available under either the
+! Apache-2.0 or the MIT license, at the user's option. It is used here under the MIT
+! license, see LICENSE.md.
 
 !> Driver for unit testing
 program tester
-   use, intrinsic :: iso_fortran_env, only: error_unit
+   use iso_fortran_env, only: error_unit
    use testdrive, only: run_testsuite, new_testsuite, testsuite_type, &
      & select_suite, run_selected, get_argument
    use test_tvdode, only: collect_tests_tvdode
    use test_hrweno, only: collect_tests_hrweno
    use test_fluxes, only: collect_tests_fluxes
    use test_grid, only: collect_tests_grid
+   use test_status, only: collect_tests_status
 
    implicit none
 
@@ -34,7 +29,8 @@ program tester
                 new_testsuite("tvdode", collect_tests_tvdode), &
                 new_testsuite("hrweno", collect_tests_hrweno), &
                 new_testsuite("fluxes", collect_tests_fluxes), &
-                new_testsuite("grid", collect_tests_grid) &
+                new_testsuite("grid", collect_tests_grid), &
+                new_testsuite("status", collect_tests_status) &
                 ]
 
    call get_argument(1, suite_name)

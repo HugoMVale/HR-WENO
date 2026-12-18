@@ -26,8 +26,7 @@ data = {}
 here = os.path.dirname(os.path.abspath(__file__))
 abspath_output = os.path.join(here, relpath_output)
 for var, filename in filenames.items():
-    data[var] = pd.read_csv(os.path.join(abspath_output, filename),
-                            delim_whitespace=True)
+    data[var] = pd.read_csv(os.path.join(abspath_output, filename), sep=r"\s+")
 
 # Extract arrays
 x1 = data['x1']['x(i)'].values

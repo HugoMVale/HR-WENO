@@ -1,6 +1,6 @@
 name = "hrweno"
-version = "0.1.0"
-license = "Apache-2.0 OR MIT"
+version = "0.2.0"
+license = "MIT"
 author = "HugoMVale"
 maintainer = "57530119+HugoMVale@users.noreply.github.com"
 copyright = "Copyright 2022, HugoMVale"
@@ -14,9 +14,6 @@ auto-examples = true
 
 [install]
 library = false
-
-[dependencies]
-stdlib = { git = "https://github.com/fortran-lang/stdlib", branch = "stdlib-fpm" }
 
 [dev-dependencies]
 test-drive = { git = "https://github.com/zoziha/test-drive", branch = "add-support-array" }
