@@ -19,6 +19,7 @@ program example1_burgers_1d_fv
 !!  In this particular example, we use the 3rd order 'rktvd' ode solver (we could equally well
 !! employ the 'mstvd' solver). The reconstruction is done with the 5th order WENO scheme; to
 !! try other orders, we can change the parameter 'k'.
+   
    use iso_fortran_env, only: dp => real64, stderr => error_unit, stdout => output_unit
    use hrweno_tvdode, only: rktvd
    use hrweno_weno, only: weno
@@ -94,7 +95,7 @@ contains
       ! One can use the Lax-Friedrichs or the Godunov method
       do concurrent(i=1:nc - 1)
          !fedges(i) = lax_friedrichs(flux, vr(i), vl(i+1), gx%r(i), t, alpha = 1.0_dp)
-         fedges(i) = godunov(flux, vr(i), vl(i + 1), [gx%right(i)], t)
+         fedges(i) = godunov(flux, vr(i), vl(i + 1), [gx%right(i)], t, vcrit=[0.0_dp])
       end do
 
       ! Apply problem-specific flux constraints at domain boundaries
