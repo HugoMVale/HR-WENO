@@ -30,7 +30,9 @@ contains
                   new_unittest("ode order of accuracy", test_ode_order), &
                   new_unittest("rktvd ends exactly at tout", test_rktvd_tout), &
                   new_unittest("mstvd stops at tout", test_mstvd_tout), &
+                  new_unittest("rktvd function evaluations", test_rktvd_fevals), &
                   new_unittest("mstvd function evaluations", test_mstvd_fevals), &
+                  new_unittest("ode properties", test_ode_properties), &
                   new_unittest("mstvd reuse and reset", test_mstvd_reset), &
                   new_unittest("ode invalid inputs", test_ode_invalid_inputs), &
                   new_unittest("ode integrate errors", test_ode_integrate_errors) &
@@ -225,7 +227,7 @@ contains
          if (allocated(error)) return
          call check(error, all(u == 0.1_dp), .true.)
          if (allocated(error)) return
-         call check(error, ode%fevals, 0)
+         call check(error, ode%get_fevals(), 0)
          if (allocated(error)) return
 
          ! One step per call
@@ -258,6 +260,53 @@ contains
 
    end subroutine test_mstvd_tout
 
+   subroutine test_rktvd_fevals(error)
+   !! The number of function evaluations must be the actual number of calls, also if the object
+   !! is used for more than one problem.
+      type(error_type), allocatable, intent(out) :: error
+      type(rktvd) :: ode
+      real(dp) :: u(nu), t
+      integer :: i, order
+
+      do order = 1, 3
+         ncalls = 0
+         ode = rktvd(fu_count, nu, order)
+         do i = 1, 2
+            u = 0.1_dp
+            t = 0.0_dp
+            call ode%integrate(u, t, 0.5_dp, 0.125_dp)
+            call check(error, ode%get_fevals(), ncalls)
+            if (allocated(error)) return
+            call check(error, ncalls, 4*order*i)
+            if (allocated(error)) return
+         end do
+      end do
+
+   end subroutine test_rktvd_fevals
+
+   subroutine test_ode_properties(error)
+   !! Values returned by the 'get' functions.
+      type(error_type), allocatable, intent(out) :: error
+      type(rktvd) :: ode
+      type(mstvd) :: odems
+
+      ode = rktvd(fu, nu, 2)
+      call check(error, ode%get_neq(), nu)
+      if (allocated(error)) return
+      call check(error, ode%get_order(), 2)
+      if (allocated(error)) return
+      call check(error, ode%get_fevals(), 0)
+      if (allocated(error)) return
+
+      odems = mstvd(fu, nu)
+      call check(error, odems%get_neq(), nu)
+      if (allocated(error)) return
+      call check(error, odems%get_order(), 3)
+      if (allocated(error)) return
+      call check(error, odems%get_fevals(), 0)
+
+   end subroutine test_ode_properties
+
    subroutine test_mstvd_fevals(error)
    !! Regression test: `fevals` must be the actual number of calls, including the starting steps.
       type(error_type), allocatable, intent(out) :: error
@@ -271,10 +320,10 @@ contains
          u = 0.1_dp
          t = 0.0_dp
          call ode%integrate(u, t, 0.25_dp, 0.125_dp)
-         call check(error, ode%fevals, ncalls)
+         call check(error, ode%get_fevals(), ncalls)
          if (allocated(error)) return
          call ode%integrate(u, t, 2.0_dp, 0.125_dp)
-         call check(error, ode%fevals, ncalls)
+         call check(error, ode%get_fevals(), ncalls)
          if (allocated(error)) return
          call ode%reset()
       end do

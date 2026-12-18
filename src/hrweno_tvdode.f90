@@ -19,22 +19,21 @@ module hrweno_tvdode
    !! Abstract class for TVD ODE solvers.
       procedure(integrand), pointer, nopass, private :: fu => null()
          !! Subroutine with the derivative \( u'(t,u) \).
-      integer :: neq
+      integer, private :: neq = 0
          !! Number of equations.
-      integer :: order
+      integer, private :: order = 0
          !! Order of the method.
-      integer :: fevals = 0
+      integer, private :: fevals = 0
          !! Number of function evaluations.
-      integer :: istate = 0
-         !! Flag indicating the state of the integration:
-         !! 0 object not initialized,
-         !! 1 first call for a problem,
-         !! 2 subsequent call for a problem.
       type(status_type) :: status = status_type(hrweno_invalid_state, "object not initialized", "")
          !! Status of the object: `status%ok()` is true if it was successfully initialized.
          !! Must be checked by the caller after initialization.
       real(dp), allocatable, private :: ui(:)
       real(dp), allocatable, private :: udot(:)
+   contains
+      procedure, pass(self) :: get_neq => tvdode_get_neq
+      procedure, pass(self) :: get_order => tvdode_get_order
+      procedure, pass(self) :: get_fevals => tvdode_get_fevals
    end type tvdode
 
    type, extends(tvdode) :: rktvd
@@ -52,7 +51,7 @@ module hrweno_tvdode
       real(dp), private :: tlast = 0.0_dp
          !! Time returned by the last call (the history is only valid from there).
       integer, private :: nhist = 0
-         !! Number of previous steps stored in the history.
+         !! Number of previous steps stored in the history (0 at the start of a problem).
    contains
       procedure, pass(self) :: integrate => mstvd_integrate
       procedure, pass(self) :: reset => mstvd_reset
@@ -76,6 +75,33 @@ module hrweno_tvdode
    end interface mstvd
 
 contains
+
+   pure integer function tvdode_get_neq(self) result(res)
+   !! Number of equations.
+      class(tvdode), intent(in) :: self
+         !! Object.
+
+      res = self%neq
+
+   end function tvdode_get_neq
+
+   pure integer function tvdode_get_order(self) result(res)
+   !! Order of the method.
+      class(tvdode), intent(in) :: self
+         !! Object.
+
+      res = self%order
+
+   end function tvdode_get_order
+
+   pure integer function tvdode_get_fevals(self) result(res)
+   !! Number of function evaluations since the object was initialized.
+      class(tvdode), intent(in) :: self
+         !! Object.
+
+      res = self%fevals
+
+   end function tvdode_get_fevals
 
    type(rktvd) function rktvd_init(fu, neq, order) result(self)
    !! Initialize `rktvd` object.
@@ -109,7 +135,6 @@ contains
       self%neq = neq
       self%order = order
       allocate (self%ui(neq), self%udot(neq))
-      self%istate = 1
       self%status = status_type()
 
    end function rktvd_init
@@ -225,8 +250,6 @@ contains
          end select
       end associate
 
-      if (self%istate == 1) self%istate = 2
-
    end subroutine rktvd_integrate
 
    type(mstvd) function mstvd_init(fu, neq) result(self)
@@ -253,7 +276,6 @@ contains
       self%order = 3
       allocate (self%ui(neq), self%udot(neq), &
                 self%uold(neq, self%order + 1), self%udotold(neq, self%order + 1))
-      self%istate = 1
       self%status = status_type()
 
    end function mstvd_init
@@ -301,7 +323,7 @@ contains
       call status_reset(status)
       call check_args(self, "hrweno_tvdode::mstvd%integrate", u, t, tout, dt, status, valid)
       if (.not. valid) return
-      if (self%istate == 2) then
+      if (self%nhist > 0) then
          if (dt /= self%dt) then
             call status_raise(hrweno_invalid_argument, "hrweno_tvdode::mstvd%integrate", &
                               "Invalid input 'dt'. The time step of 'mstvd' must be constant.", &
@@ -327,10 +349,7 @@ contains
          if (is_done(t, tout, dt) .or. t == tout) exit
 
          ! First step of a problem
-         if (self%istate == 1) then
-            self%nhist = 0
-            self%dt = dt
-         end if
+         if (self%nhist == 0) self%dt = dt
 
          call self%fu(t, u, udot)
          self%fevals = self%fevals + 1
@@ -365,7 +384,6 @@ contains
          u = ui
          t = tnew
          self%tlast = t
-         self%istate = 2
 
       end do
       end associate
@@ -378,7 +396,7 @@ contains
       class(mstvd), intent(inout) :: self
          !! Object.
 
-      if (self%status%ok()) self%istate = 1
+      self%nhist = 0
 
    end subroutine mstvd_reset
 
