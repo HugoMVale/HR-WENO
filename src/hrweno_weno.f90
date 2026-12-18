@@ -11,45 +11,30 @@ module hrweno_weno
    implicit none
    private
 
-   public :: weno, c1, c2, c3
-
-   !> Parameter arrays for WENO methods
-   real(dp), parameter :: d1(0:0) = 1.0_dp, &
-                          d2(0:1) = [2.0_dp/3, 1.0_dp/3], &
-                          d3(0:2) = [0.3_dp, 0.6_dp, 0.1_dp]
-   real(dp), parameter :: &
-      c1(0:0, -1:0) = reshape([1.0_dp, 1.0_dp], [1, 2], order=[1, 2]), &
-      c2(0:1, -1:1) = reshape([3.0_dp/2, -1.0_dp/2, 1.0_dp/2, 1.0_dp/2, -1.0_dp/2, 3.0_dp/2], &
-                              [2, 3], order=[1, 2]), &
-      c3(0:2, -1:2) = reshape([11.0_dp/6, -7.0_dp/6, 1.0_dp/3, 1.0_dp/3, 5.0_dp/6, -1.0_dp/6, &
-                               -1.0_dp/6, 5.0_dp/6, 1.0_dp/3, 1.0_dp/3, -7.0_dp/6, 11.0_dp/6], &
-                              [3, 4], order=[1, 2])
+   public :: weno
 
    type :: weno
    !! WENO class.
       type(status_type) :: status = status_type(hrweno_invalid_state, "object not initialized", "")
          !! Status of the object: `status%ok()` is true if it was successfully initialized.
          !! Must be checked by the caller after initialization.
-      integer :: ncells = 0
+      integer, private :: ncells = 0
          !! Number of cells.
-      integer :: k = 3
+      integer, private :: k = 3
          !! Number of cells per candidate stencil (k = 1, 2 or 3). The order of the method is
          !! (2k - 1).
-      real(dp) :: eps = 1e-6_dp
+      real(dp), private :: eps = 1e-6_dp
          !! Numerical smoothing factor, see `reconstruct`.
-      real(dp), allocatable, private :: d(:)
-         !! Array of constants.
-      real(dp), allocatable, private :: c(:, :)
-         !! Array of constants for uniform grid.
-      logical, private :: uniform_grid = .true.
-         !! Flag for uniform grid.
-      real(dp), allocatable, private :: cnu(:, :, :)
-         !! Array(0:k-1, -1:k-1, 0:ncells) of constants for a non-uniform grid. cnu(:, :, i)
-         !! refers to the right boundary of cell i, \( x_{i+1/2} \); i = 0 is the left boundary
-         !! of the grid.
+      real(dp), allocatable, private :: c(:, :, :)
+         !! Array(0:ncells, 0:k-1, -1:k-1) of constants \( c_{rj} \) of the candidate stencils.
+         !! c(i, j, r) refers to the right boundary of cell i, \( x_{i+1/2} \); i = 0 is the left
+         !! boundary of the grid. The cell is the first index, so that the loop over the cells can
+         !! be vectorized. Not allocated if k = 1.
    contains
       procedure, pass(self) :: reconstruct => weno_reconstruct
-      procedure, pass(self), private :: calc_cnu => weno_calc_cnu
+      procedure, pass(self) :: get_ncells => weno_get_ncells
+      procedure, pass(self) :: get_k => weno_get_k
+      procedure, pass(self) :: get_eps => weno_get_eps
    end type weno
 
    interface weno
@@ -79,6 +64,8 @@ contains
          !! Vector(0:ncells) of cell edges, strictly increasing;
          !! xedges(i) is the value of x at the right boundary of cell i, \( x_{i+1/2} \);
          !! xedges(i-1) is the value of x at the left boundary of cell i, \( x_{i-1/2} \).
+
+      integer :: i
 
       ! Check inputs
       if (ncells < 1) then
@@ -124,25 +111,15 @@ contains
       if (present(k)) self%k = k
       if (present(eps)) self%eps = eps
 
-      ! Select constant parameters according to order of the method
-      select case (self%k)
-      case (1)
-         self%d = d1
-         self%c = c1
-      case (2)
-         self%d = d2
-         self%c = c2
-      case (3)
-         self%d = d3
-         self%c = c3
-      end select
-
-      if (present(xedges)) then
-         self%uniform_grid = .false.
-         allocate (self%cnu(0:self%k - 1, -1:self%k - 1, 0:ncells))
-         call self%calc_cnu(xedges)
-      else
-         self%uniform_grid = .true.
+      ! Compute constants of the candidate stencils; for k = 1 there is nothing to reconstruct
+      if (self%k > 1) then
+         allocate (self%c(0:ncells, 0:self%k - 1, -1:self%k - 1))
+         if (present(xedges)) then
+            call calc_constants(self%k, ncells, xedges, self%c)
+         else
+            ! The constants do not depend on the cell width, so that we can use a unit width
+            call calc_constants(self%k, ncells, [(real(i, dp), i=0, ncells)], self%c)
+         end if
       end if
 
       self%status = status_type()
@@ -155,6 +132,33 @@ contains
       end subroutine fail
 
    end function weno_init
+
+   pure integer function weno_get_ncells(self) result(res)
+   !! Number of cells.
+      class(weno), intent(in) :: self
+         !! Object.
+
+      res = self%ncells
+
+   end function weno_get_ncells
+
+   pure integer function weno_get_k(self) result(res)
+   !! Number of cells per candidate stencil. The order of the method is (2k - 1).
+      class(weno), intent(in) :: self
+         !! Object.
+
+      res = self%k
+
+   end function weno_get_k
+
+   pure real(dp) function weno_get_eps(self) result(res)
+   !! Numerical smoothing factor.
+      class(weno), intent(in) :: self
+         !! Object.
+
+      res = self%eps
+
+   end function weno_get_eps
 
    pure subroutine weno_reconstruct(self, v, vl, vr, status)
    !!   This subroutine implements the (2k-1)th order WENO method for *arbitrary* (uniform or
@@ -192,12 +196,10 @@ contains
    !! 'eps' must be larger than the machine epsilon).
    !!
    !! @note
-   !!   For a scalar 1D problem, this procedure is called once per time step. In contrast,
-   !! for a scalar 2D problem, it is called (ncells1+ncells2) times per step. So, efficiency
-   !! is very important. The current implementation is rather general in terms of order and
-   !! grid type, but at the cost of a number of 'select case' constructs. I wonder if it
-   !! would be wise to make a specific version for k=2 (3rd order) and uniform grids to get
-   !! maximum performance for multi-dimensional problems.
+   !!   For a scalar 1D problem, this procedure is called once per evaluation of the
+   !! derivative. In contrast, for a scalar 2D problem, it is called (ncells1+ncells2) times. So,
+   !! efficiency is very important. For this reason, there is a specific implementation for each
+   !! order, without inner loops.
       class(weno), intent(in) :: self
          !! Object.
       real(dp), intent(in) :: v(:)
@@ -225,164 +227,219 @@ contains
          return
       end if
 
-      call weno_reconstruct_kernel(self, v, vl, vr)
+      select case (self%k)
+      case (1)
+         vl = v
+         vr = v
+      case (2)
+         call reconstruct_k2(self%ncells, self%eps, self%c, v, vl, vr)
+      case (3)
+         call reconstruct_k3(self%ncells, self%eps, self%c, v, vl, vr)
+      end select
 
    end subroutine weno_reconstruct
 
-   pure subroutine weno_reconstruct_kernel(self, v, vl, vr)
-   !! Reconstruction algorithm, see `weno_reconstruct`. The arguments are assumed valid.
-      class(weno), intent(in) :: self
+   pure subroutine reconstruct_k2(nc, eps, c, v, vl, vr)
+   !! Reconstruction algorithm for k = 2 (3rd order), see `weno_reconstruct`. The arguments are
+   !! assumed valid.
+      integer, intent(in) :: nc
+         !! Number of cells.
+      real(dp), intent(in) :: eps
+         !! Numerical smoothing factor.
+      real(dp), intent(in) :: c(0:nc, 0:1, -1:1)
+         !! Constants of the candidate stencils, see `weno`.
       real(dp), intent(in) :: v(:)
+         !! Vector(nc) of average cell values.
       real(dp), intent(out) :: vl(:)
+         !! Vector(nc) of reconstructed v at left boundary of cell i.
       real(dp), intent(out) :: vr(:)
+         !! Vector(nc) of reconstructed v at right boundary of cell i.
 
-      real(dp), dimension(0:self%k - 1) :: vlr, vrr, w, wtilde, alfa, alfatilde, beta
-      real(dp), dimension(0:self%k - 1, -1:self%k - 1) :: cr, cl
-      real(dp), dimension(1 - (self%k - 1):self%ncells + (self%k - 1)) :: vext
-      integer :: i, r
+      ! Linear weights
+      real(dp), parameter :: d0 = 2.0_dp/3, d1 = 1.0_dp/3
+      real(dp) :: vext(0:nc + 1)
+      real(dp) :: beta0, beta1, w0, w1, vr0, vr1, vl0, vl1
+      integer :: i
 
-      ! Algorithm
-      ! Obtain the 'k' reconstructed values vi+1/2(r) & vi-1/2(r)
-      associate (k => self%k, nc => self%ncells, eps => self%eps, d => self%d, c => self%c, &
-                 cnu => self%cnu)
-         cr = c
-         cl = c
-         vext(1:nc) = v
-         vext(:0) = v(1)
-         vext(nc + 1:) = v(nc)
-         do i = 1, nc
+      ! Extend with 1 ghost cell on each side
+      vext(1:nc) = v
+      vext(0) = v(1)
+      vext(nc + 1) = v(nc)
 
-            ! Equations 2.10, 2.51
-            ! The left boundary of cell i is the right boundary of cell (i - 1)
-            if (.not. (self%uniform_grid)) then
-               cr = cnu(:, :, i)
-               cl = cnu(:, :, i - 1)
-            end if
-            do r = 0, k - 1
-               vrr(r) = sum(cr(:, r)*vext(i - r:i - r + k - 1))
-               vlr(r) = sum(cl(:, r - 1)*vext(i - r:i - r + k - 1))
-            end do
+      do i = 1, nc
 
-            select case (k)
+         ! Smoothness indicators, equation 2.62
+         beta0 = (vext(i + 1) - vext(i))**2
+         beta1 = (vext(i) - vext(i - 1))**2
 
-            case (1)
-               beta(0) = 0.0_dp
+         ! Nonlinear weights, except for the factor 'd' and the normalization,
+         ! equations 2.58-2.59 and procedure 2.2-4
+         w0 = 1/(eps + beta0)**2
+         w1 = 1/(eps + beta1)**2
 
-               ! Equation 2.62
-            case (2)
-               beta(0) = (vext(i + 1) - vext(i))**2
-               beta(1) = (vext(i) - vext(i - 1))**2
+         ! Candidates at the right boundary (r = 0, 1), equations 2.10, 2.51
+         vr0 = c(i, 0, 0)*vext(i) + c(i, 1, 0)*vext(i + 1)
+         vr1 = c(i, 0, 1)*vext(i - 1) + c(i, 1, 1)*vext(i)
 
-               ! Equation 2.63
-            case (3)
-               beta(0) = 13.0_dp/12*(vext(i) - 2*vext(i + 1) + vext(i + 2))**2 &
-                         + 1.0_dp/4*(3*vext(i) - 4*vext(i + 1) + vext(i + 2))**2
+         ! Candidates at the left boundary, i.e., the right boundary of cell (i - 1)
+         vl0 = c(i - 1, 0, -1)*vext(i) + c(i - 1, 1, -1)*vext(i + 1)
+         vl1 = c(i - 1, 0, 0)*vext(i - 1) + c(i - 1, 1, 0)*vext(i)
 
-               beta(1) = 13.0_dp/12*(vext(i - 1) - 2*vext(i) + vext(i + 1))**2 &
-                         + 1.0_dp/4*(vext(i - 1) - vext(i + 1))**2
+         ! Procedure 2.2-5; the linear weights are reversed at the left boundary
+         vr(i) = (d0*w0*vr0 + d1*w1*vr1)/(d0*w0 + d1*w1)
+         vl(i) = (d1*w0*vl0 + d0*w1*vl1)/(d1*w0 + d0*w1)
 
-               beta(2) = 13.0_dp/12*(vext(i - 2) - 2*vext(i - 1) + vext(i))**2 &
-                         + 1.0_dp/4*(vext(i - 2) - 4*vext(i - 1) + 3*vext(i))**2
+      end do
 
-            end select
+   end subroutine reconstruct_k2
 
-            ! Equations 2.58-2.59 and procedure 2.2-4
-            alfa = d/(eps + beta)**2
-            alfatilde = d(k - 1:0:-1)/(eps + beta)**2
-            w = alfa/sum(alfa)
-            wtilde = alfatilde/sum(alfatilde)
+   pure subroutine reconstruct_k3(nc, eps, c, v, vl, vr)
+   !! Reconstruction algorithm for k = 3 (5th order), see `weno_reconstruct`. The arguments are
+   !! assumed valid.
+      integer, intent(in) :: nc
+         !! Number of cells.
+      real(dp), intent(in) :: eps
+         !! Numerical smoothing factor.
+      real(dp), intent(in) :: c(0:nc, 0:2, -1:2)
+         !! Constants of the candidate stencils, see `weno`.
+      real(dp), intent(in) :: v(:)
+         !! Vector(nc) of average cell values.
+      real(dp), intent(out) :: vl(:)
+         !! Vector(nc) of reconstructed v at left boundary of cell i.
+      real(dp), intent(out) :: vr(:)
+         !! Vector(nc) of reconstructed v at right boundary of cell i.
 
-            ! Procedure 2.2-5
-            vr(i) = sum(w*vrr)
-            vl(i) = sum(wtilde*vlr)
+      ! Linear weights
+      real(dp), parameter :: d0 = 0.3_dp, d1 = 0.6_dp, d2 = 0.1_dp
+      real(dp) :: vext(-1:nc + 2)
+      real(dp) :: beta0, beta1, beta2, w0, w1, w2, vr0, vr1, vr2, vl0, vl1, vl2
+      integer :: i
 
-         end do
-      end associate
+      ! Extend with 2 ghost cells on each side
+      vext(1:nc) = v
+      vext(:0) = v(1)
+      vext(nc + 1:) = v(nc)
 
-   end subroutine weno_reconstruct_kernel
+      do i = 1, nc
 
-   pure subroutine weno_calc_cnu(self, xedges)
-   !!   This subroutine computes the array of constants 'c(j,r,i)' required to use 'weno'
-   !! with non-uniform grids.
+         ! Smoothness indicators, equation 2.63
+         beta0 = 13.0_dp/12*(vext(i) - 2*vext(i + 1) + vext(i + 2))**2 &
+                 + 1.0_dp/4*(3*vext(i) - 4*vext(i + 1) + vext(i + 2))**2
+
+         beta1 = 13.0_dp/12*(vext(i - 1) - 2*vext(i) + vext(i + 1))**2 &
+                 + 1.0_dp/4*(vext(i - 1) - vext(i + 1))**2
+
+         beta2 = 13.0_dp/12*(vext(i - 2) - 2*vext(i - 1) + vext(i))**2 &
+                 + 1.0_dp/4*(vext(i - 2) - 4*vext(i - 1) + 3*vext(i))**2
+
+         ! Nonlinear weights, except for the factor 'd' and the normalization,
+         ! equations 2.58-2.59 and procedure 2.2-4
+         w0 = 1/(eps + beta0)**2
+         w1 = 1/(eps + beta1)**2
+         w2 = 1/(eps + beta2)**2
+
+         ! Candidates at the right boundary (r = 0, 1, 2), equations 2.10, 2.51
+         vr0 = c(i, 0, 0)*vext(i) + c(i, 1, 0)*vext(i + 1) + c(i, 2, 0)*vext(i + 2)
+         vr1 = c(i, 0, 1)*vext(i - 1) + c(i, 1, 1)*vext(i) + c(i, 2, 1)*vext(i + 1)
+         vr2 = c(i, 0, 2)*vext(i - 2) + c(i, 1, 2)*vext(i - 1) + c(i, 2, 2)*vext(i)
+
+         ! Candidates at the left boundary, i.e., the right boundary of cell (i - 1)
+         vl0 = c(i - 1, 0, -1)*vext(i) + c(i - 1, 1, -1)*vext(i + 1) + c(i - 1, 2, -1)*vext(i + 2)
+         vl1 = c(i - 1, 0, 0)*vext(i - 1) + c(i - 1, 1, 0)*vext(i) + c(i - 1, 2, 0)*vext(i + 1)
+         vl2 = c(i - 1, 0, 1)*vext(i - 2) + c(i - 1, 1, 1)*vext(i - 1) + c(i - 1, 2, 1)*vext(i)
+
+         ! Procedure 2.2-5; the linear weights are reversed at the left boundary
+         vr(i) = (d0*w0*vr0 + d1*w1*vr1 + d2*w2*vr2)/(d0*w0 + d1*w1 + d2*w2)
+         vl(i) = (d2*w0*vl0 + d1*w1*vl1 + d0*w2*vl2)/(d2*w0 + d1*w1 + d0*w2)
+
+      end do
+
+   end subroutine reconstruct_k3
+
+   pure subroutine calc_constants(k, nc, xedges, c)
+   !!   This subroutine computes the array of constants 'c(i,j,r)' of the candidate stencils, for
+   !! an arbitrary grid.
    !!
    !! @note
    !!   This procedure is only called a small number of times (as many as the number of spatial
    !! dimensions) at the *start* of the simulation. So, there is no point in doing complex
    !! optimizations.
-      class(weno), intent(inout) :: self
-         !! Object.
+      integer, intent(in) :: k
+         !! Number of cells per candidate stencil.
+      integer, intent(in) :: nc
+         !! Number of cells.
       real(dp), intent(in) :: xedges(0:)
          !! Vector(0:nc) of cell edges.
+      real(dp), intent(out) :: c(0:, 0:, -1:)
+         !! Array(0:nc, 0:k-1, -1:k-1) of constants, see `weno`.
 
       real(dp) :: prod1, prod2, sum1, sum2, dx
       real(dp), allocatable, target :: xext(:)
       real(dp), dimension(:), pointer :: xl, xr
       integer :: i, j, l, ng, m, q, r
 
-      associate (k => self%k, nc => self%ncells, cnu => self%cnu)
+      ! Allocate extended grid with (k+1) ghost cells on each side
+      ng = k + 1
+      allocate (xext(0 - ng:nc + ng))
+      xext(0:nc) = xedges
 
-         ! Allocate extended grid with (k+1) ghost cells on each side
-         ng = k + 1
-         allocate (xext(0 - ng:nc + ng))
-         xext(0:nc) = xedges
+      ! Extend to the left linearly
+      dx = xext(1) - xext(0)
+      do i = -1, lbound(xext, 1), -1
+         xext(i) = xext(i + 1) - dx
+      end do
 
-         ! Extend to the left linearly
-         dx = xext(1) - xext(0)
-         do i = -1, lbound(xext, 1), -1
-            xext(i) = xext(i + 1) - dx
-         end do
+      ! Extend to the right linearly
+      dx = xext(nc) - xext(nc - 1)
+      do i = nc + 1, ubound(xext, 1)
+         xext(i) = xext(i - 1) + dx
+      end do
 
-         ! Extend to the right linearly
-         dx = xext(nc) - xext(nc - 1)
-         do i = nc + 1, ubound(xext, 1)
-            xext(i) = xext(i - 1) + dx
-         end do
+      ! Get pointers to left and right cell boundaries
+      xl(1 - ng:) => xext(lbound(xext, 1):ubound(xext, 1) - 1)
+      xr(1 - ng:) => xext(lbound(xext, 1) + 1:ubound(xext, 1))
 
-         ! Get pointers to left and right cell boundaries
-         xl(1 - ng:) => xext(lbound(xext, 1):ubound(xext, 1) - 1)
-         xr(1 - ng:) => xext(lbound(xext, 1) + 1:ubound(xext, 1))
+      ! Compute array of constants 'c' for each grid position
+      ! Equation 2.20, page 6.
+      ! i = 0 is required for the left boundary of the first cell
+      do i = 0, nc
+         do r = -1, k - 1
+            do j = 0, k - 1
 
-         ! Compute array of constants 'c' for each grid position
-         ! Equation 2.20, page 6.
-         ! i = 0 is required for the left boundary of the first cell
-         do i = 0, nc
-            do r = -1, k - 1
-               do j = 0, k - 1
+               sum2 = 0.0_dp
+               do m = j + 1, k
 
-                  sum2 = 0.0_dp
-                  do m = j + 1, k
+                  prod2 = 1.0_dp
+                  do l = 0, k
+                     if (l == m) cycle
+                     prod2 = prod2*(xl(i - r + m) - xl(i - r + l))
+                  end do
 
-                     prod2 = 1.0_dp
-                     do l = 0, k
-                        if (l == m) cycle
-                        prod2 = prod2*(xl(i - r + m) - xl(i - r + l))
+                  sum1 = 0.0_dp
+                  do l = 0, k
+
+                     if (l == m) cycle
+
+                     prod1 = 1.0_dp
+                     do q = 0, k
+                        if (q == m .or. q == l) cycle
+                        prod1 = prod1*(xr(i) - xl(i - r + q))
                      end do
 
-                     sum1 = 0.0_dp
-                     do l = 0, k
-
-                        if (l == m) cycle
-
-                        prod1 = 1.0_dp
-                        do q = 0, k
-                           if (q == m .or. q == l) cycle
-                           prod1 = prod1*(xr(i) - xl(i - r + q))
-                        end do
-
-                        sum1 = sum1 + prod1
-
-                     end do
-
-                     sum2 = sum2 + sum1/prod2
+                     sum1 = sum1 + prod1
 
                   end do
 
-                  cnu(j, r, i) = sum2*(xr(i - r + j) - xl(i - r + j))
+                  sum2 = sum2 + sum1/prod2
 
                end do
+
+               c(i, j, r) = sum2*(xr(i - r + j) - xl(i - r + j))
+
             end do
          end do
-      end associate
-   end subroutine weno_calc_cnu
+      end do
+
+   end subroutine calc_constants
 
 end module hrweno_weno

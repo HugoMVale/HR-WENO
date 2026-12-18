@@ -319,7 +319,11 @@ contains
       ! Uniform grid
       w_default = weno(nc)
       w_k3 = weno(nc, k=3)
-      call check(error, w_default%k, 3)
+      call check(error, w_default%get_k(), 3)
+      if (allocated(error)) return
+      call check(error, w_default%get_ncells(), nc)
+      if (allocated(error)) return
+      call check(error, w_default%get_eps(), 1e-6_dp, thr=0.0_dp)
       if (allocated(error)) return
       call w_default%reconstruct(v, vl_d, vr_d)
       call w_k3%reconstruct(v, vl_3, vr_3)
