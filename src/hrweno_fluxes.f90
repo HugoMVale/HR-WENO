@@ -33,13 +33,13 @@ contains
       real(dp), intent(in) :: vm
         !! Left (minus) reconstruction, \( v_{i+1/2}^- \).
       real(dp), intent(in) :: vp
-        !! Right (plus) reconstruction, \( v_{i+1/2}^+ = v_{(i+1)-1/2}^- \).
+        !! Right (plus) reconstruction, \( v_{i+1/2}^+ = v_{(i+1)-1/2}^+ \).
       real(dp), intent(in) :: x(:)
         !! \(x\) at flux interface, \( x_{i+1/2} \).
       real(dp), intent(in) :: t
         !! Time, \( t \).
       real(dp), intent(in) :: alpha
-        !! \( \max(|f'(v)|) \) in the domain on the problem.
+        !! \( \max(|f'(v)|) \) in the domain of the problem.
 
       res = (f(vm, x, t) + f(vp, x, t) - alpha*(vp - vm))/2
 
@@ -62,7 +62,7 @@ contains
       real(dp), intent(in) :: vm
         !! Left (minus) reconstruction, \( v_{i+1/2}^- \).
       real(dp), intent(in) :: vp
-        !! Right (plus) reconstruction, \( v_{i+1/2}^+ = v_{(i+1)-1/2}^- \).
+        !! Right (plus) reconstruction, \( v_{i+1/2}^+ = v_{(i+1)-1/2}^+ \).
       real(dp), intent(in) :: x(:)
         !! \(x\) at flux interface, \( x_{i+1/2} \).
       real(dp), intent(in) :: t
