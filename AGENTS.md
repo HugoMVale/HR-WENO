@@ -17,7 +17,7 @@ The Fortran toolchain (`gfortran`, `fpm`) comes from the `fortran` micromamba en
 ```
 src/       — library: hrweno_kinds, _status, _weno, _tvdode, _fluxes, _grids
 test/      — test-drive tests (test_*.f90), driver in main.f90
-example/   — example1 (1D Burgers), example2 (2D PBE) + Python plotting scripts
+example/   — example1 (1D Burgers), example2 (2D PBE) + Python plotting scripts; benchmark_weno
 output/    — example results (gifs are tracked, data files are not)
 doc/       — Shu's notes; also the FORD page_dir
 ```
@@ -29,6 +29,12 @@ fpm test --profile debug
 fpm test --profile release
 fpm run --example "example1*" --profile release
 fpm run --example "example2*" --profile release
+```
+
+After changing `weno%reconstruct`, compare its speed before and after, on the same computer (not run in CI, because timings there are unreliable):
+
+```sh
+fpm run --example benchmark_weno --profile release
 ```
 
 CI ([test.yml](.github/workflows/test.yml)) runs debug and release tests plus both examples on Linux and Windows with gfortran 14. Run debug (bounds checking) and release before declaring work done.

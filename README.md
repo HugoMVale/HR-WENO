@@ -37,6 +37,12 @@ fpm run --example "example-filename" --profile release
 
 and the numerical results will be stored in the [`output`](/output) subfolder. You can then use the provided Python scripts to read the data and plot the results.
 
+To measure the speed of the WENO reconstruction on your computer, run:
+
+```sh
+fpm run --example benchmark_weno --profile release
+```
+
 ### Usage
 
 The ODE solvers (`rktvd` and `mstvd`) are called like most other solvers (e.g., LSODE): 
