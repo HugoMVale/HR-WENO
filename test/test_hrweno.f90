@@ -110,7 +110,7 @@ contains
          end select
 
          ! Check error
-         do i = 1, nc
+         do i = 0, nc
             call check(error, reshape(myweno%cnu(:, :, i), [size(cref)]), &
                        reshape(cref, [size(cref)]), rel=.true., thr=rtol)
             if (allocated(error)) return
@@ -228,8 +228,8 @@ contains
    subroutine test_weno_polynomial(error)
    !! On an irregular grid, polynomials of degree (k - 1) must be reconstructed exactly, because
    !! each candidate stencil is exact. Cells whose stencil includes ghost cells are excluded.
-   !! TODO: check 'vl' too. It currently fails, because 'reconstruct' uses the constants of cell
-   !! i, instead of those of cell (i - 1), for the left boundary on non-uniform grids.
+   !! Regression test: 'vl' was computed with the constants of cell i, instead of those of cell
+   !! (i - 1), which is only equivalent on uniform grids.
       type(error_type), allocatable, intent(out) :: error
       integer, parameter :: nc = 12
       real(dp), parameter :: width(nc) = [1.0_dp, 0.4_dp, 1.7_dp, 0.8_dp, 0.3_dp, 1.1_dp, &
@@ -249,6 +249,8 @@ contains
          w = weno(nc, k, xedges=x)
          call w%reconstruct(v, vl, vr)
          do i = k, nc - k + 1
+            call check(error, vl(i), x(i - 1)**(k - 1), thr=1e-11_dp)
+            if (allocated(error)) return
             call check(error, vr(i), x(i)**(k - 1), thr=1e-11_dp)
             if (allocated(error)) return
          end do

@@ -43,7 +43,9 @@ module hrweno_weno
       logical, private :: uniform_grid = .true.
          !! Flag for uniform grid.
       real(dp), allocatable :: cnu(:, :, :)
-         !! Array of constants for a non-uniform grid.
+         !! Array(0:k-1, -1:k-1, 0:ncells) of constants for a non-uniform grid. cnu(:, :, i)
+         !! refers to the right boundary of cell i, \( x_{i+1/2} \); i = 0 is the left boundary
+         !! of the grid.
    contains
       procedure, pass(self) :: reconstruct => weno_reconstruct
       procedure, pass(self), private :: calc_cnu => weno_calc_cnu
@@ -135,7 +137,7 @@ contains
 
       if (present(xedges)) then
          self%uniform_grid = .false.
-         allocate (self%cnu(0:self%k - 1, -1:self%k - 1, 1:ncells))
+         allocate (self%cnu(0:self%k - 1, -1:self%k - 1, 0:ncells))
          call self%calc_cnu(xedges)
       else
          self%uniform_grid = .true.
@@ -214,7 +216,7 @@ contains
       real(dp), intent(out) :: vr(:)
 
       real(dp), dimension(0:self%k - 1) :: vlr, vrr, w, wtilde, alfa, alfatilde, beta
-      real(dp), dimension(0:self%k - 1, -1:self%k - 1) :: ci
+      real(dp), dimension(0:self%k - 1, -1:self%k - 1) :: cr, cl
       real(dp), dimension(1 - (self%k - 1):self%ncells + (self%k - 1)) :: vext
       integer :: i, r
 
@@ -222,17 +224,22 @@ contains
       ! Obtain the 'k' reconstructed values vi+1/2(r) & vi-1/2(r)
       associate (k => self%k, nc => self%ncells, eps => self%eps, d => self%d, c => self%c, &
                  cnu => self%cnu)
-         ci = c
+         cr = c
+         cl = c
          vext(1:nc) = v
          vext(:0) = v(1)
          vext(nc + 1:) = v(nc)
          do i = 1, nc
 
             ! Equations 2.10, 2.51
-            if (.not. (self%uniform_grid)) ci = cnu(:, :, i)
+            ! The left boundary of cell i is the right boundary of cell (i - 1)
+            if (.not. (self%uniform_grid)) then
+               cr = cnu(:, :, i)
+               cl = cnu(:, :, i - 1)
+            end if
             do r = 0, k - 1
-               vrr(r) = sum(ci(:, r)*vext(i - r:i - r + k - 1))
-               vlr(r) = sum(ci(:, r - 1)*vext(i - r:i - r + k - 1))
+               vrr(r) = sum(cr(:, r)*vext(i - r:i - r + k - 1))
+               vlr(r) = sum(cl(:, r - 1)*vext(i - r:i - r + k - 1))
             end do
 
             select case (k)
@@ -316,7 +323,8 @@ contains
 
          ! Compute array of constants 'c' for each grid position
          ! Equation 2.20, page 6.
-         do i = 1, nc
+         ! i = 0 is required for the left boundary of the first cell
+         do i = 0, nc
             do r = -1, k - 1
                do j = 0, k - 1
 
