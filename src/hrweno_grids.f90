@@ -15,8 +15,8 @@ module hrweno_grids
     !! 1D grid class.
       character(:), allocatable :: name
         !! Variable name.
-      character(:), allocatable :: scale
-        !! Scale type.
+      character(:), allocatable :: spacing
+        !! Spacing type of the grid (e.g., "linear", "log").
       integer :: ncells
         !! Number of cells.
       real(dp), allocatable :: edges(:)
@@ -92,7 +92,7 @@ contains
          xedges(i) = xmin + rx*i
       end do
 
-      self%scale = "linear"
+      self%spacing = "linear"
       call self%compute(xedges, name)
 
    end subroutine grid1_linear
@@ -162,7 +162,7 @@ contains
          xedges(ncells(1) + i) = xcross + rx*i
       end do
 
-      self%scale = "bilinear"
+      self%spacing = "bilinear"
       call self%compute(xedges, name)
 
    end subroutine grid1_bilinear
@@ -221,7 +221,7 @@ contains
       end do
       xedges = exp(xedges)
 
-      self%scale = "log"
+      self%spacing = "log"
       call self%compute(xedges, name)
 
    end subroutine grid1_log
@@ -305,7 +305,7 @@ contains
       xedges(0) = xmin
       xedges(ncells) = xmax
 
-      self%scale = "geometric"
+      self%spacing = "geometric"
       call self%compute(xedges, name)
 
    end subroutine grid1_geometric

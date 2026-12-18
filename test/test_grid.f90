@@ -215,7 +215,7 @@ contains
       type(error_type), allocatable, intent(out) :: error
       type(grid1), intent(in) :: g, ref
 
-      call check(error, g%scale, ref%scale)
+      call check(error, g%spacing, ref%spacing)
       if (allocated(error)) return
       call check(error, g%name, ref%name)
       if (allocated(error)) return
@@ -371,7 +371,7 @@ contains
       if (allocated(error)) return
       call check(error, g%ncells, gref%ncells)
       if (allocated(error)) return
-      call check(error, g%scale, gref%scale)
+      call check(error, g%spacing, gref%spacing)
       if (allocated(error)) return
       call check(error, g%edges, gref%edges, thr=0.0_dp)
 
