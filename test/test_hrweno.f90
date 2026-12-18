@@ -2,6 +2,8 @@ module test_hrweno
 !! Test for module 'hrweno' using test-drive.
    use iso_fortran_env, only: dp => real64, stderr => error_unit
    use hrweno_weno, only: weno, c1, c2, c3
+   use hrweno_status, only: hrweno_ok, hrweno_invalid_argument, hrweno_size_mismatch, &
+                            hrweno_invalid_state
    use testdrive, only: new_unittest, unittest_type, error_type, check
    implicit none
    private
@@ -21,7 +23,9 @@ contains
                   new_unittest("weno with uniform grid", test_weno_uniform), &
                   new_unittest("array 'c' for non-uniform grid", test_calc_cnu), &
                   new_unittest("weno with non-uniform grid", test_weno_nonuniform), &
-                  new_unittest("weno default order (k=3)", test_weno_default_k) &
+                  new_unittest("weno default order (k=3)", test_weno_default_k), &
+                  new_unittest("weno invalid inputs", test_weno_invalid_inputs), &
+                  new_unittest("weno reconstruct errors", test_weno_reconstruct_errors) &
                   ]
 
    end subroutine
@@ -190,5 +194,112 @@ contains
       call check(error, maxval(abs(vl_d - vl_3)) + maxval(abs(vr_d - vr_3)), 0.0_dp, thr=0.0_dp)
 
    end subroutine test_weno_default_k
+
+   subroutine test_weno_invalid_inputs(error)
+   !! Invalid inputs must not stop the program: the object reports the error in 'status'.
+      type(error_type), allocatable, intent(out) :: error
+      integer, parameter :: nc = 5
+      type(weno) :: w
+      real(dp) :: xedges(0:nc)
+
+      xedges = [0.0_dp, 1.0_dp, 2.0_dp, 3.0_dp, 4.0_dp, 5.0_dp]
+
+      ! Valid object
+      w = weno(nc, k=2, xedges=xedges)
+      call check(error, w%status, hrweno_ok)
+      if (allocated(error)) return
+      call check(error, w%msg, "")
+      if (allocated(error)) return
+
+      ! A default-initialized object is not valid
+      block
+         type(weno) :: w0
+         call check(error, w0%status, hrweno_invalid_state)
+         if (allocated(error)) return
+      end block
+
+      w = weno(0)
+      call check_failed(error, w, "ncells")
+      if (allocated(error)) return
+
+      w = weno(nc, k=0)
+      call check_failed(error, w, "'k'")
+      if (allocated(error)) return
+
+      w = weno(nc, k=4)
+      call check_failed(error, w, "'k'")
+      if (allocated(error)) return
+
+      w = weno(nc, eps=0.0_dp)
+      call check_failed(error, w, "eps")
+      if (allocated(error)) return
+
+      w = weno(nc, eps=-1.0_dp)
+      call check_failed(error, w, "eps")
+      if (allocated(error)) return
+
+      w = weno(nc, xedges=xedges(1:))
+      call check_failed(error, w, "xedges")
+      if (allocated(error)) return
+
+      xedges(3) = xedges(2)
+      w = weno(nc, xedges=xedges)
+      call check_failed(error, w, "xedges")
+
+   end subroutine test_weno_invalid_inputs
+
+   subroutine check_failed(error, w, what)
+      type(error_type), allocatable, intent(out) :: error
+      type(weno), intent(in) :: w
+      character(*), intent(in) :: what
+
+      call check(error, w%status, hrweno_invalid_argument)
+      if (allocated(error)) return
+      call check(error, index(w%msg, what) > 0, .true.)
+      if (allocated(error)) return
+      call check(error, allocated(w%cnu), .false.)
+
+   end subroutine check_failed
+
+   subroutine test_weno_reconstruct_errors(error)
+   !! 'reconstruct' must report invalid objects and size mismatches through 'status'.
+      type(error_type), allocatable, intent(out) :: error
+      integer, parameter :: nc = 10
+      type(weno) :: w, wbad
+      real(dp) :: v(nc), vl(nc), vr(nc)
+      integer :: status
+      character(:), allocatable :: msg
+
+      v = 1.0_dp
+      w = weno(nc)
+
+      ! Valid call: status is ok
+      call w%reconstruct(v, vl, vr, status, msg)
+      call check(error, status, hrweno_ok)
+      if (allocated(error)) return
+      call check(error, msg, "")
+      if (allocated(error)) return
+
+      ! Wrong sizes
+      call w%reconstruct(v(2:), vl, vr, status, msg)
+      call check(error, status, hrweno_size_mismatch)
+      if (allocated(error)) return
+      call check(error, len(msg) > 0, .true.)
+      if (allocated(error)) return
+      call w%reconstruct(v, vl(2:), vr, status)
+      call check(error, status, hrweno_size_mismatch)
+      if (allocated(error)) return
+      call w%reconstruct(v, vl, vr(2:), status)
+      call check(error, status, hrweno_size_mismatch)
+      if (allocated(error)) return
+
+      ! Failed object
+      wbad = weno(0)
+      call wbad%reconstruct(v, vl, vr, status, msg)
+      call check(error, status, hrweno_invalid_state)
+      if (allocated(error)) return
+      call check(error, len(msg) > 0, .true.)
+
+   end subroutine test_weno_reconstruct_errors
 
 end module test_hrweno

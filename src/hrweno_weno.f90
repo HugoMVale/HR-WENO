@@ -4,6 +4,8 @@ module hrweno_weno
 !!   Source: ICASE 97-65 by Shu, 1997.
    
    use hrweno_kinds, only: dp
+   use hrweno_status, only: hrweno_ok, hrweno_invalid_argument, hrweno_size_mismatch, &
+                            hrweno_invalid_state, status_reset, status_raise
    implicit none
    private
 
@@ -23,11 +25,12 @@ module hrweno_weno
 
    type :: weno
    !! WENO class.
+      integer :: status = hrweno_invalid_state
+         !! status of the object: `hrweno_ok` if it was successfully initialized. Must be
+         !! checked by the caller after initialization.
       character(:), allocatable :: msg
-         !! error message
-      integer :: ierr = 0
-         !! error status
-      integer :: ncells
+         !! error message, if the initialization failed
+      integer :: ncells = 0
          !! number of cells
       integer :: k = 3
          !! order of reconstruction within the cell (k = 1, 2 or 3)
@@ -37,7 +40,7 @@ module hrweno_weno
          !! array of constants
       real(dp), allocatable, private :: c(:, :)
          !! array of constants for uniform grid
-      logical, private :: uniform_grid
+      logical, private :: uniform_grid = .true.
          !! flag for uniform grid
       real(dp), allocatable :: cnu(:, :, :)
          !! array of constants for a non-uniform grid
@@ -57,6 +60,10 @@ contains
    !!
    !! @note
    !! If the grid is not uniform, the user must supply the edges of the grid.
+   !!
+   !! @note
+   !! This function never stops the program. If an input is invalid, the returned object has
+   !! `status /= hrweno_ok` and a description in `msg`; the caller must check `status`.
       integer, intent(in) :: ncells
          !! number of cells
       integer, intent(in), optional :: k
@@ -65,38 +72,45 @@ contains
       real(dp), intent(in), optional :: eps
          !! numerical smoothing factor (default=1e-6)
       real(dp), intent(in), optional :: xedges(0:)
-         !! vector(0:ncells) of cell edges;
+         !! vector(0:ncells) of cell edges, strictly increasing;
          !! xedges(i) is the value of x at the right boundary of cell i, \( x_{i+1/2} \);
          !! xedges(i-1) is the value of x at the left boundary of cell i, \( x_{i-1/2} \).
 
       ! Check inputs
-      if (ncells > 0) then
-         self%ncells = ncells
-      else
-         self%msg = "Invalid input 'ncells'. Valid range: ncells > 0."
-         self%ierr = 1
-         error stop self%msg
+      if (ncells < 1) then
+         call fail("Invalid input 'ncells'. Valid range: ncells >= 1.")
+         return
       end if
 
       if (present(k)) then
-         if ((k >= 1) .and. (k <= 3)) then
-            self%k = k
-         else
-            self%msg = "Invalid input 'k'. Valid range: 1 <= k <= 3."
-            self%ierr = 1
-            error stop self%msg
+         if (k < 1 .or. k > 3) then
+            call fail("Invalid input 'k'. Valid range: 1 <= k <= 3.")
+            return
          end if
       end if
 
       if (present(eps)) then
-         if (eps > epsilon(1.0_dp)) then
-            self%eps = eps
-         else
-            self%msg = "Invalid input 'eps'. Valid range: eps > epsilon."
-            self%ierr = 1
-            error stop self%msg
+         if (.not. (eps > epsilon(1.0_dp))) then
+            call fail("Invalid input 'eps'. Valid range: eps > epsilon.")
+            return
          end if
       end if
+
+      if (present(xedges)) then
+         if (size(xedges) /= ncells + 1) then
+            call fail("Invalid input 'xedges': size(xedges) /= ncells + 1.")
+            return
+         end if
+         if (.not. all(xedges(1:ncells) > xedges(0:ncells - 1))) then
+            call fail("Invalid input 'xedges'. Valid range: strictly increasing values.")
+            return
+         end if
+      end if
+
+      ! Set object
+      self%ncells = ncells
+      if (present(k)) self%k = k
+      if (present(eps)) self%eps = eps
 
       ! Select constant parameters according to order of the method
       select case (self%k)
@@ -112,22 +126,27 @@ contains
       end select
 
       if (present(xedges)) then
-         if (size(xedges) == ncells + 1) then
-            self%uniform_grid = .false.
-            allocate (self%cnu(0:self%k - 1, -1:self%k - 1, 1:ncells))
-            call self%calc_cnu(xedges)
-         else
-            self%msg = "Invalid input 'xedges': size(xedges) /= ncells + 1."
-            self%ierr = 1
-            error stop self%msg
-         end if
+         self%uniform_grid = .false.
+         allocate (self%cnu(0:self%k - 1, -1:self%k - 1, 1:ncells))
+         call self%calc_cnu(xedges)
       else
          self%uniform_grid = .true.
       end if
 
+      self%status = hrweno_ok
+      self%msg = ""
+
+   contains
+
+      pure subroutine fail(text)
+         character(*), intent(in) :: text
+         self%status = hrweno_invalid_argument
+         self%msg = text
+      end subroutine fail
+
    end function weno_init
 
-   pure subroutine weno_reconstruct(self, v, vl, vr)
+   pure subroutine weno_reconstruct(self, v, vl, vr, status, msg)
    !!   This subroutine implements the (2k-1)th order WENO method for *arbitrary* (uniform or
    !! non-uniform) finite volume/difference schemes described in ICASE 97-65 (Shu, 1997).
    !!   The method is applicable to scalar as well as multicomponent problems. In the later
@@ -158,6 +177,37 @@ contains
          !! vector(ncells) of reconstructed v at left boundary of cell i, \(v_{i-1/2}^+\)
       real(dp), intent(out) :: vr(:)
          !! vector(ncells) of reconstructed v at right boundary of cell i, \(v_{i+1/2}^-\)
+      integer, intent(out), optional :: status
+         !! status: `hrweno_ok` on success, `hrweno_invalid_state` if the object was not
+         !! successfully initialized, `hrweno_size_mismatch` if the size of an array is not
+         !! `ncells`. If absent, an error stops the program.
+      character(:), allocatable, intent(out), optional :: msg
+         !! error message
+
+      call status_reset(status, msg)
+
+      if (self%status /= hrweno_ok) then
+         call status_raise(hrweno_invalid_state, &
+                           "weno object not initialized or initialization failed.", status, msg)
+         return
+      end if
+
+      if (size(v) /= self%ncells .or. size(vl) /= self%ncells .or. size(vr) /= self%ncells) then
+         call status_raise(hrweno_size_mismatch, &
+                           "size of 'v', 'vl' and 'vr' must be equal to 'ncells'.", status, msg)
+         return
+      end if
+
+      call weno_reconstruct_kernel(self, v, vl, vr)
+
+   end subroutine weno_reconstruct
+
+   pure subroutine weno_reconstruct_kernel(self, v, vl, vr)
+   !! Reconstruction algorithm, see `weno_reconstruct`. The arguments are assumed valid.
+      class(weno), intent(in) :: self
+      real(dp), intent(in) :: v(:)
+      real(dp), intent(out) :: vl(:)
+      real(dp), intent(out) :: vr(:)
 
       real(dp), dimension(0:self%k - 1) :: vlr, vrr, w, wtilde, alfa, alfatilde, beta
       real(dp), dimension(0:self%k - 1, -1:self%k - 1) :: ci
@@ -217,7 +267,7 @@ contains
          end do
       end associate
 
-   end subroutine weno_reconstruct
+   end subroutine weno_reconstruct_kernel
 
    pure subroutine weno_calc_cnu(self, xedges)
    !!   This subroutine computes the array of constants 'c(j,r,i)' required to use 'weno'

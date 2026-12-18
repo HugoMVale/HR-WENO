@@ -14,6 +14,7 @@ program tester
    use test_hrweno, only: collect_tests_hrweno
    use test_fluxes, only: collect_tests_fluxes
    use test_grid, only: collect_tests_grid
+   use test_status, only: collect_tests_status
 
    implicit none
 
@@ -28,7 +29,8 @@ program tester
                 new_testsuite("tvdode", collect_tests_tvdode), &
                 new_testsuite("hrweno", collect_tests_hrweno), &
                 new_testsuite("fluxes", collect_tests_fluxes), &
-                new_testsuite("grid", collect_tests_grid) &
+                new_testsuite("grid", collect_tests_grid), &
+                new_testsuite("status", collect_tests_status) &
                 ]
 
    call get_argument(1, suite_name)
