@@ -35,19 +35,20 @@ The easiest way to build/test the code and run the examples is by means of [`fpm
 fpm run --example "example-filename" --profile release
 ```
 
-and the numerical results will be stored in the [`output`](/output) subfolder. You can then use the provided Python script to read the data and plot the results.
+and the numerical results will be stored in the [`output`](/output) subfolder. You can then use the provided Python scripts to read the data and plot the results.
 
 ### Usage
 
 The ODE solvers (`rktvd` and `mstvd`) are called like most other solvers (e.g., LSODE): 
 
 ```fortran
-use tvdode, only: rktvd
+use hrweno_tvdode, only: rktvd
 ...
 type(rktvd) :: ode
 ...
 ! Initialize solver object
 ode = rktvd(rhs, neq=size(u), order=3)
+if (.not. ode%status%ok()) error stop ode%status%msg
 
 ! Integrate
 time_start = 0.0_dp
@@ -66,16 +67,32 @@ end do
  The WENO reconstruction is even simpler to call:
 
  ```fortran
-use hrweno, only: weno
+use hrweno_weno, only: weno
 ...
 type(weno) :: myweno
 ...
 ! Initialize weno object
 myweno = weno(ncells=100, k=3, eps=1e-6_dp)
-   
+if (.not. myweno%status%ok()) error stop myweno%status%msg
+
 ! Get reconstructed values at cell boundaries
 call myweno%reconstruct(v, vl, vr)
 ...
+```
+
+### Error handling
+
+Constructors, such as `rktvd(...)` and `weno(...)`, never stop the program. If an input is invalid, the returned object has `status%ok()` false and a description in `status%msg`, so check `status` after creating an object, as shown above.
+
+All other procedures that can fail take an optional `status` argument. If it is absent, an error stops the program with a message. To handle the error yourself, pass it:
+
+```fortran
+use hrweno_status, only: status_type
+...
+type(status_type) :: status
+...
+call ode%integrate(u, time, time_out, dt, status=status)
+if (.not. status%ok()) print *, trim(status%origin), ": ", trim(status%msg)
 ```
 
 ## Examples

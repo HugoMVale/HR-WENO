@@ -8,7 +8,7 @@ The Fortran toolchain (`gfortran`, `fpm`) comes from the `fortran` micromamba en
 
 `hrweno` is a modern-Fortran library of high-resolution WENO schemes (up to 5th order) and TVD time integrators (Runge-Kutta up to 3rd order, 3rd order multi-step) for hyperbolic conservation laws. All methods follow Shu, ICASE 97-65 (1997), see `doc/Shu-WENO-notes.pdf`; equation numbers are cited in comments, keep them when editing.
 
-- Language: Fortran 2018, free-form (Python is used only for the plotting scripts in `example/`, which need numpy/matplotlib and are not part of the library or CI)
+- Language: Fortran 2018, free-form (Python is used only for the plotting scripts in `example/`, which need numpy/matplotlib/pandas and are not part of the library or CI)
 - Build system: **fpm** only
 - Dependencies: none; dev: `test-drive`
 
