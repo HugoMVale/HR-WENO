@@ -2,6 +2,7 @@ module hrweno_grids
 !!   This module implements a convenience 1D grid class. The module is mostly indented to help
 !! write the examples. The WENO schemes themselves are completely independent from this module,
 !! so that they can be used anywhere.
+   
    use hrweno_kinds, only: dp
    implicit none
    private

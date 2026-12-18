@@ -2,6 +2,7 @@ module hrweno_weno
 !!   This module contains a collection of high-resolution weighted essentially non-oscillatory
 !! (WENO) schemes for *arbitrary* (uniform or non-uniform) finite volume/difference methods.
 !!   Source: ICASE 97-65 by Shu, 1997.
+   
    use hrweno_kinds, only: dp
    implicit none
    private
