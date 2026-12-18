@@ -43,7 +43,7 @@ module hrweno_weno
          !! Array of constants for uniform grid.
       logical, private :: uniform_grid = .true.
          !! Flag for uniform grid.
-      real(dp), allocatable :: cnu(:, :, :)
+      real(dp), allocatable, private :: cnu(:, :, :)
          !! Array(0:k-1, -1:k-1, 0:ncells) of constants for a non-uniform grid. cnu(:, :, i)
          !! refers to the right boundary of cell i, \( x_{i+1/2} \); i = 0 is the left boundary
          !! of the grid.

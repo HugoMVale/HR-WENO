@@ -2,7 +2,7 @@ module test_hrweno
 !! Test for module 'hrweno' using test-drive.
    use iso_fortran_env, only: dp => real64, stderr => error_unit
    use ieee_arithmetic, only: ieee_value, ieee_quiet_nan
-   use hrweno_weno, only: weno, c1, c2, c3
+   use hrweno_weno, only: weno
    use hrweno_status, only: status_type, hrweno_ok, hrweno_invalid_argument, hrweno_size_mismatch, &
                             hrweno_invalid_state
    use testdrive, only: new_unittest, unittest_type, error_type, check
@@ -22,10 +22,11 @@ contains
 
       testsuite = [ &
                   new_unittest("weno with uniform grid", test_weno_uniform), &
-                  new_unittest("array 'c' for non-uniform grid", test_calc_cnu), &
+                  new_unittest("weno uniform grid given by edges", test_weno_uniform_edges), &
                   new_unittest("weno with non-uniform grid", test_weno_nonuniform), &
                   new_unittest("weno order of accuracy", test_weno_order), &
                   new_unittest("weno reference values", test_weno_reference), &
+                  new_unittest("weno non-contiguous arrays", test_weno_strided), &
                   new_unittest("weno exact for polynomials", test_weno_polynomial), &
                   new_unittest("weno default order (k=3)", test_weno_default_k), &
                   new_unittest("weno invalid inputs", test_weno_invalid_inputs), &
@@ -75,50 +76,36 @@ contains
 
    end subroutine test_weno_uniform
 
-   subroutine test_calc_cnu(error)
+   subroutine test_weno_uniform_edges(error)
+   !! A uniform grid must give the same result with and without 'xedges', i.e., the constants
+   !! computed for an arbitrary grid must reduce to those of a uniform grid. Includes grids with
+   !! fewer cells than the stencil.
       type(error_type), allocatable, intent(out) :: error
-      type(weno) :: myweno
-      integer, parameter :: nc = 30
-      real(dp) :: xedges(0:nc)
-      real(dp), allocatable :: cref(:, :)
-      real(dp) :: rtol, xmin, xmax
-      integer :: i, k
+      integer, parameter :: nc(5) = [1, 2, 3, 4, 30]
+      type(weno) :: w, wedges
+      real(dp), allocatable :: xedges(:), v(:), vl(:), vr(:), vl_e(:), vr_e(:)
+      integer :: i, j, k, n
 
-      ! Allocate and define an arbitrary uniform grid
-      xmin = 0.0_dp
-      xmax = 3.0_dp
-      do i = 0, nc
-         xedges(i) = xmin + (xmax - xmin)*i/nc
-      end do
-
-      ! Run check for each order
-      rtol = 1e-5_dp
       do k = 1, 3
-
-         ! Init weno object
-         myweno = weno(nc, k, eps=1e-6_dp, xedges=xedges)
-
-         ! Get reference solution
-         if (allocated(cref)) deallocate (cref)
-         select case (k)
-         case (1)
-            cref = c1
-         case (2)
-            cref = c2
-         case (3)
-            cref = c3
-         end select
-
-         ! Check error
-         do i = 0, nc
-            call check(error, reshape(myweno%cnu(:, :, i), [size(cref)]), &
-                       reshape(cref, [size(cref)]), rel=.true., thr=rtol)
+         do j = 1, size(nc)
+            n = nc(j)
+            xedges = [(-1.0_dp + 0.1_dp*i, i=0, n)]
+            ! Arbitrary non-smooth data
+            v = [(sin(real(i**2, dp)), i=1, n)]
+            if (allocated(vl)) deallocate (vl, vr, vl_e, vr_e)
+            allocate (vl(n), vr(n), vl_e(n), vr_e(n))
+            w = weno(n, k)
+            wedges = weno(n, k, xedges=xedges)
+            call w%reconstruct(v, vl, vr)
+            call wedges%reconstruct(v, vl_e, vr_e)
+            call check(error, vl_e, vl, thr=1e-12_dp)
+            if (allocated(error)) return
+            call check(error, vr_e, vr, thr=1e-12_dp)
             if (allocated(error)) return
          end do
-
       end do
 
-   end subroutine test_calc_cnu
+   end subroutine test_weno_uniform_edges
 
    subroutine test_weno_nonuniform(error)
       type(error_type), allocatable, intent(out) :: error
@@ -202,14 +189,37 @@ contains
    end subroutine test_weno_order
 
    subroutine test_weno_reference(error)
-   !! Reference values for non-smooth data, where the nonlinear weights matter. They were
-   !! computed in exact arithmetic from the definition of the smoothness indicators (integrals
-   !! of the squared derivatives of the interpolating polynomials), not from equations
-   !! 2.62-2.63.
+   !! Reference values for non-smooth data, where the nonlinear weights matter, for all cells
+   !! (including those next to the boundaries) of a uniform and of an irregular grid.
+   !!   The values were computed in exact arithmetic from the definitions, not from the equations
+   !! used in the code: the candidates are obtained by interpolation of the primitive function,
+   !! and the smoothness indicators (those of a uniform grid, also for the irregular grid) from
+   !! the integrals of the squared derivatives of the interpolating polynomials. The ghost cells
+   !! have the same value and width as the first/last cell.
       type(error_type), allocatable, intent(out) :: error
       real(dp), parameter :: v(5) = [1.0_dp, 2.0_dp, 4.0_dp, 3.0_dp, 7.0_dp]
-      real(dp), parameter :: vl_ref(2:3) = [4.3311120676809987_dp, 3.1955385269249059_dp]
-      real(dp), parameter :: vr_ref(2:3) = [3.5461162195640186_dp, 4.2755227481185631_dp]
+      real(dp), parameter :: xedges(0:5) = [0.0_dp, 1.0_dp, 1.5_dp, 3.0_dp, 3.75_dp, 5.0_dp]
+      ! Second index is 'k'
+      real(dp), parameter :: vl_uniform(5, 2:3) = reshape([ &
+         0.9999754937999313_dp, 1.484627926811994_dp, 4.331112067680999_dp, &
+         3.495035142875554_dp, 6.999998439452513_dp, 0.9999784522563566_dp, &
+         1.329923732816231_dp, 3.195538526924906_dp, 3.431555493638754_dp, &
+         6.999998067066577_dp], [5, 2])
+      real(dp), parameter :: vr_uniform(5, 2:3) = reshape([ &
+         1.000098010389101_dp, 2.556295977439667_dp, 3.546116219564019_dp, &
+         2.519741810177492_dp, 7.0000003901371_dp, 1.000166164071635_dp, &
+         2.839861296303632_dp, 4.275522748118563_dp, 3.426799078336404_dp, &
+         7.000000318112106_dp], [5, 2])
+      real(dp), parameter :: vl_irregular(5, 2:3) = reshape([ &
+         0.9999673250665752_dp, 1.661542642270665_dp, 4.422717431094775_dp, &
+         3.32969243810874_dp, 6.999998049315641_dp, 0.9999612140614419_dp, &
+         1.58362417363531_dp, 2.688323833437591_dp, 3.358155671272853_dp, &
+         6.999997270248292_dp], [5, 2])
+      real(dp), parameter :: vr_irregular(5, 2:3) = reshape([ &
+         1.000130680518802_dp, 2.352098659146556_dp, 3.39994565048136_dp, &
+         2.681143994130161_dp, 7.000000487671375_dp, 1.000278786386855_dp, &
+         2.437843562294631_dp, 4.331582454184254_dp, 3.278524415380021_dp, &
+         7.000000451589239_dp], [5, 2])
       type(weno) :: w
       real(dp) :: vl(5), vr(5)
       integer :: k
@@ -217,13 +227,50 @@ contains
       do k = 2, 3
          w = weno(5, k, eps=1e-2_dp)
          call w%reconstruct(v, vl, vr)
-         call check(error, vl(3), vl_ref(k), thr=1e-12_dp)
+         call check(error, vl, vl_uniform(:, k), thr=1e-12_dp)
          if (allocated(error)) return
-         call check(error, vr(3), vr_ref(k), thr=1e-12_dp)
+         call check(error, vr, vr_uniform(:, k), thr=1e-12_dp)
+         if (allocated(error)) return
+
+         w = weno(5, k, eps=1e-2_dp, xedges=xedges)
+         call w%reconstruct(v, vl, vr)
+         call check(error, vl, vl_irregular(:, k), thr=1e-12_dp)
+         if (allocated(error)) return
+         call check(error, vr, vr_irregular(:, k), thr=1e-12_dp)
          if (allocated(error)) return
       end do
 
    end subroutine test_weno_reference
+
+   subroutine test_weno_strided(error)
+   !! Non-contiguous arguments (e.g., a row of a 2D array) must give the same result as
+   !! contiguous ones, and the elements in between must not be changed.
+      type(error_type), allocatable, intent(out) :: error
+      integer, parameter :: nc = 11
+      real(dp), parameter :: untouched = -99.0_dp
+      type(weno) :: w
+      real(dp) :: v(nc), vl(nc), vr(nc), v2(3, nc), vl2(3, nc), vr2(3, nc)
+      integer :: i, k
+
+      v = [(sin(real(i**2, dp)), i=1, nc)]
+      do k = 1, 3
+         w = weno(nc, k)
+         call w%reconstruct(v, vl, vr)
+         v2 = untouched
+         vl2 = untouched
+         vr2 = untouched
+         v2(2, :) = v
+         call w%reconstruct(v2(2, :), vl2(2, :), vr2(2, :))
+         call check(error, vl2(2, :), vl, thr=1e-14_dp)
+         if (allocated(error)) return
+         call check(error, vr2(2, :), vr, thr=1e-14_dp)
+         if (allocated(error)) return
+         call check(error, all(vl2([1, 3], :) == untouched .and. &
+                              vr2([1, 3], :) == untouched), .true.)
+         if (allocated(error)) return
+      end do
+
+   end subroutine test_weno_strided
 
    subroutine test_weno_polynomial(error)
    !! On an irregular grid, polynomials of degree (k - 1) must be reconstructed exactly, because
@@ -362,8 +409,6 @@ contains
       call check(error, index(w%status%msg, what) > 0, .true.)
       if (allocated(error)) return
       call check(error, index(w%status%origin, "weno") > 0, .true.)
-      if (allocated(error)) return
-      call check(error, allocated(w%cnu), .false.)
 
    end subroutine check_failed
 
