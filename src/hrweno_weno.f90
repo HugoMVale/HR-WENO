@@ -186,8 +186,8 @@ contains
       real(dp), intent(out) :: vr(:)
          !! Vector(ncells) of reconstructed v at right boundary of cell i, \(v_{i+1/2}^-\).
       type(status_type), intent(out), optional :: status
-         !! Status: `status%code` is `hrweno_ok` on success, `hrweno_invalid_state` if the
-         !! object was not successfully initialized, `hrweno_size_mismatch` if the size of an
+         !! Returned status: `status%code` is `hrweno_ok` on success, `hrweno_invalid_state` if
+         !! the object was not successfully initialized, `hrweno_size_mismatch` if the size of an
          !! array is not `ncells`. If absent, an error stops the program.
 
       call status_reset(status)
