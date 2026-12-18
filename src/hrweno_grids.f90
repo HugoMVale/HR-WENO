@@ -59,8 +59,9 @@ contains
       character(*), intent(in), optional :: name
         !! Grid name (default="").
       type(status_type), intent(out), optional :: status
-        !! Status: `status%code` is `hrweno_ok` on success, `hrweno_invalid_argument` if an
-        !! input is invalid (the grid is then left unchanged). If absent, an error stops the
+        !! Returned status: `status%code` is `hrweno_ok` on success, `hrweno_invalid_argument`
+        !! if an input is invalid or if the cells cannot be represented in double precision,
+        !! e.g. zero width (the grid is then left unchanged). If absent, an error stops the
         !! program.
 
       real(dp) :: xedges(0:ncells), rx
@@ -92,8 +93,7 @@ contains
          xedges(i) = xmin + rx*i
       end do
 
-      self%spacing = "linear"
-      call self%compute(xedges, name)
+      call self%compute(xedges, "linear", name, status)
 
    end subroutine grid1_linear
 
@@ -119,8 +119,9 @@ contains
       character(*), intent(in), optional :: name
         !! Grid name (default="").
       type(status_type), intent(out), optional :: status
-        !! Status: `status%code` is `hrweno_ok` on success, `hrweno_invalid_argument` if an
-        !! input is invalid (the grid is then left unchanged). If absent, an error stops the
+        !! Returned status: `status%code` is `hrweno_ok` on success, `hrweno_invalid_argument`
+        !! if an input is invalid or if the cells cannot be represented in double precision,
+        !! e.g. zero width (the grid is then left unchanged). If absent, an error stops the
         !! program.
 
       real(dp) :: xedges(0:sum(ncells)), rx
@@ -162,8 +163,7 @@ contains
          xedges(ncells(1) + i) = xcross + rx*i
       end do
 
-      self%spacing = "bilinear"
-      call self%compute(xedges, name)
+      call self%compute(xedges, "bilinear", name, status)
 
    end subroutine grid1_bilinear
 
@@ -182,8 +182,9 @@ contains
       character(*), intent(in), optional :: name
         !! Grid name (default="").
       type(status_type), intent(out), optional :: status
-        !! Status: `status%code` is `hrweno_ok` on success, `hrweno_invalid_argument` if an
-        !! input is invalid (the grid is then left unchanged). If absent, an error stops the
+        !! Returned status: `status%code` is `hrweno_ok` on success, `hrweno_invalid_argument`
+        !! if an input is invalid or if the cells cannot be represented in double precision,
+        !! e.g. zero width (the grid is then left unchanged). If absent, an error stops the
         !! program.
 
       real(dp) :: xedges(0:ncells), rx
@@ -215,14 +216,13 @@ contains
       end if
 
       ! Compute mesh
-      rx = (log(xmax/xmin))/ncells
+      rx = (log(xmax) - log(xmin))/ncells ! xmax/xmin could overflow
       do i = 0, ncells
          xedges(i) = log(xmin) + rx*i
       end do
       xedges = exp(xedges)
 
-      self%spacing = "log"
-      call self%compute(xedges, name)
+      call self%compute(xedges, "log", name, status)
 
    end subroutine grid1_log
 
@@ -248,8 +248,9 @@ contains
       character(*), intent(in), optional :: name
         !! Grid name (default="").
       type(status_type), intent(out), optional :: status
-        !! Status: `status%code` is `hrweno_ok` on success, `hrweno_invalid_argument` if an
-        !! input is invalid (the grid is then left unchanged). If absent, an error stops the
+        !! Returned status: `status%code` is `hrweno_ok` on success, `hrweno_invalid_argument`
+        !! if an input is invalid or if the cells cannot be represented in double precision,
+        !! e.g. zero width (the grid is then left unchanged). If absent, an error stops the
         !! program.
 
       real(dp) :: xedges(0:ncells), s(0:ncells), q, w
@@ -305,21 +306,38 @@ contains
       xedges(0) = xmin
       xedges(ncells) = xmax
 
-      self%spacing = "geometric"
-      call self%compute(xedges, name)
+      call self%compute(xedges, "geometric", name, status)
 
    end subroutine grid1_geometric
 
-   pure subroutine grid1_compute(self, xedges, name)
-   !! Auxiliar procedure to compute/assign grid components.
+   pure subroutine grid1_compute(self, xedges, spacing, name, status)
+   !! Auxiliar procedure to compute/assign grid components. If the edges are not finite and
+   !! strictly increasing, an error is reported and the grid is left unchanged.
       class(grid1), intent(inout) :: self
         !! Object.
       real(dp), intent(in) :: xedges(0:)
         !! Grid edges.
+      character(*), intent(in) :: spacing
+        !! Spacing type of the grid.
       character(*), intent(in), optional :: name
         !! Grid name (default="").
+      type(status_type), intent(inout), optional :: status
+        !! Status.
+
+      logical :: valid
+
+      ! Valid inputs can still give invalid edges, due to overflow or limited precision
+      valid = all(ieee_is_finite(xedges))
+      if (valid) valid = all(xedges(1:) > xedges(:ubound(xedges, 1) - 1))
+      if (.not. valid) then
+         call status_raise(hrweno_invalid_argument, "hrweno_grids::grid1%"//spacing, &
+                           "Cell edges not finite or not strictly increasing: domain too "// &
+                           "large or cells too small for double precision.", status)
+         return
+      end if
 
       ! Map values to grid object
+      self%spacing = spacing
       self%ncells = ubound(xedges, 1)
       self%edges = xedges
       self%left = self%edges(0:self%ncells - 1)

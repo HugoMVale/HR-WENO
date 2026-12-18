@@ -266,11 +266,11 @@ contains
          if (allocated(error)) return
       end do
 
-      ! Extreme ratio: no NaN
-      call gx%geometric(xmin, xmax, 2.0_dp, 2000)
-      call check(error, all(gx%edges == gx%edges), .true.)
+      ! Large ratio: valid, as long as the smallest cell can be represented
+      call gx%geometric(xmin, xmax, 2.0_dp, 40)
+      call check(error, all(gx%width > 0.0_dp), .true.)
       if (allocated(error)) return
-      call check(error, gx%edges(2000), xmax)
+      call check(error, gx%edges(40), xmax)
 
    end subroutine test_geometric_limits
 
@@ -348,6 +348,33 @@ contains
       call g%geometric(1.0_dp, 2.0_dp, nan, 5, status=status)
       call expect(error, g, gref, status, "finite")
       if (allocated(error)) return
+
+      ! Valid inputs, but the cells have zero width or the edges overflow
+      call g%linear(1.0_dp, 1.0_dp + 1e-15_dp, 100, status=status)
+      call expect(error, g, gref, status, "edges")
+      if (allocated(error)) return
+      call g%linear(-huge(1.0_dp), huge(1.0_dp), 4, status=status)
+      call expect(error, g, gref, status, "edges")
+      if (allocated(error)) return
+      call g%bilinear(0.0_dp, 1.0_dp, 1.0_dp + 1e-15_dp, [2, 100], status=status)
+      call expect(error, g, gref, status, "edges")
+      if (allocated(error)) return
+      call g%log(1.0_dp, 1.0_dp + 1e-15_dp, 100, status=status)
+      call expect(error, g, gref, status, "edges")
+      if (allocated(error)) return
+      call g%geometric(1.0_dp, 2.0_dp, 2.0_dp, 2000, status=status)
+      call expect(error, g, gref, status, "edges")
+      if (allocated(error)) return
+
+      ! xmax/xmin overflows, but the log grid is valid
+      block
+         type(grid1) :: glog
+         call glog%log(1e-200_dp, 1e200_dp, 4, status=status)
+         call check(error, status%code, hrweno_ok)
+         if (allocated(error)) return
+         call check(error, glog%edges(2), 1.0_dp, rel=.true., thr=1e-10_dp)
+         if (allocated(error)) return
+      end block
 
       ! The status is also returned for a failure without any other optional argument
       call g%linear(1.0_dp, 2.0_dp, 0, status=status)
