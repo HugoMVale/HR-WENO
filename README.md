@@ -24,6 +24,7 @@ All numerical methods are described in detail by [Shu (1997)](doc/Shu-WENO-notes
 
 * This readme (start with that).
 * [API Reference](https://hugomvale.github.io/HR-WENO/).
+* [Changelog](CHANGELOG.md).
 
 ## Getting started
 
