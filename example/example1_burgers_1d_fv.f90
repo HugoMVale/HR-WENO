@@ -1,6 +1,6 @@
 program example1_burgers_1d_fv
 !!   This program illustrates the application of modules 'hrweno' and 'tvdode' for solving a 1D
-!! hyperbolic equation (Burger's equation):
+!! hyperbolic equation (Burgers' equation):
 !!```
 !!                    d/dt u(x,t) = - d/dx f(u(x,t))
 !!                    with f(u,t) = (u**2)/2
@@ -75,7 +75,7 @@ contains
    !!```
    !!   There are two main steps. First, we use the WENO scheme to obtain the reconstructed
    !! values of 'u' at the left and right cell boundaries. Note that, in general, because of
-   !! discontinuities, \( u_{i+1/2}^+ \neq u_{(i+1)+1/2}^- \). Second, we use a suitable flux
+   !! discontinuities, \( u_{i+1/2}^- \neq u_{i+1/2}^+ \). Second, we use a suitable flux
    !! method (e.g., Godunov, Lax-Friedrichs) to compute the flux from the reconstructed
    !! 'u' values.
       real(dp), intent(in) :: t
@@ -94,7 +94,7 @@ contains
       ! Fluxes at interior cell boundaries
       ! One can use the Lax-Friedrichs or the Godunov method
       do concurrent(i=1:nc - 1)
-         !fedges(i) = lax_friedrichs(flux, vr(i), vl(i+1), gx%r(i), t, alpha = 1.0_dp)
+         !fedges(i) = lax_friedrichs(flux, vr(i), vl(i+1), [gx%right(i)], t, alpha=1.0_dp)
          fedges(i) = godunov(flux, vr(i), vl(i + 1), [gx%right(i)], t, vcrit=[0.0_dp])
       end do
 
@@ -108,7 +108,7 @@ contains
    end subroutine rhs
 
    pure real(dp) function flux(v, x, t)
-   !! Flux function. Here we define the flux corresponding to Burger's equation.
+   !! Flux function. Here we define the flux corresponding to Burgers' equation.
       real(dp), intent(in) :: v
          !! Function v(x,t).
       real(dp), intent(in) :: x(:)
