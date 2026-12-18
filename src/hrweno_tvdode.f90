@@ -49,8 +49,13 @@ module hrweno_tvdode
       real(dp), allocatable, private :: udotold(:, :)
       real(dp), private :: dt = 0.0_dp
          !! Time step used since the first call (it must remain constant).
+      real(dp), private :: tlast = 0.0_dp
+         !! Time returned by the last call (the history is only valid from there).
+      integer, private :: nhist = 0
+         !! Number of previous steps stored in the history.
    contains
       procedure, pass(self) :: integrate => mstvd_integrate
+      procedure, pass(self) :: reset => mstvd_reset
    end type mstvd
 
    abstract interface
@@ -252,6 +257,13 @@ contains
    !! higher than the RK method of the same order. However, in practice they appear to be
    !! almost identical.
    !!   The routine was built to work similarly to LSODE.
+   !!   The integration ends at the first step that reaches `tout`. Because the time step must be
+   !! constant, the last step is not shortened and, on return, `t` can exceed `tout` by less than
+   !! one `dt` (in the direction of integration). If `t` is already at or beyond `tout`, nothing
+   !! is done and the status is `hrweno_ok`.
+   !!   Successive calls must continue from the `u` and `t` returned by the previous call. To
+   !! start another problem, or to change `u`, `t` or `dt`, call `reset` first. A change of `t`
+   !! or `dt` without `reset` is reported as an error, but a change of `u` is not detected.
    !!
    !! @note
    !!   There is a 2nd order multi-step method, but the corresponding CFL value is half that
@@ -261,19 +273,21 @@ contains
       real(dp), intent(inout) :: u(:)
          !! Vector(neq) with the variables to integrate \( u(t) \).
       real(dp), intent(inout) :: t
-         !! Time; on return it will be the current value of \(t\) (close to tout).
+         !! Time; on return it will be the current value of \(t\) (at or less than one `dt`
+         !! beyond `tout`).
       real(dp), intent(in) :: tout
          !! Time where next output is desired.
       real(dp), intent(in) :: dt
-         !! Time step; it must be the same in all calls, because the method uses the history
-         !! of the previous steps.
+         !! Time step; it must be the same in all calls (unless `reset` is called), because the
+         !! method uses the history of the previous steps.
       type(status_type), intent(out), optional :: status
          !! Status: as in `rktvd%integrate`, plus `hrweno_invalid_argument` if `dt` differs from
-         !! the value used in the first call. If absent, an error stops the program.
+         !! the value used in the first call, or `t` from the value returned by the last call. If
+         !! absent, an error stops the program.
 
       type(rktvd) :: ode_start
       type(status_type) :: status_start
-      integer :: i
+      real(dp) :: tnew
       logical :: valid
 
       ! Check input conditions
@@ -287,45 +301,49 @@ contains
                               status)
             return
          end if
+         if (t /= self%tlast) then
+            call status_raise(hrweno_invalid_argument, "hrweno_tvdode::mstvd%integrate", &
+                              "Invalid input 't'. It must be the value returned by the last "// &
+                              "call, unless 'reset' is called.", status)
+            return
+         end if
       end if
-      if (is_done(t, tout, dt)) return
 
-      ! The first starting values must be computed with a single-step method: we chose
-      ! the RK method of the same order.
-      ! The factor 2 in 't+2*dt' is not important, it just needs to be larger than 1.0
-      ! so that one full 'dt' step can be computed.
       associate (ui => self%ui, udot => self%udot, uold => self%uold, udotold => self%udotold)
-      if (self%istate == 1) then
+      do
 
-         ode_start = rktvd(self%fu, self%neq, self%order)
+         if (is_done(t, tout, dt) .or. t == tout) exit
 
-         do i = (self%order + 1), 1, -1
-            uold(:, i) = u
-            call self%fu(t, u, udotold(:, i))
-            call ode_start%integrate(u, t, t + 2*dt, dt, itask=2, status=status_start)
+         ! First step of a problem
+         if (self%istate == 1) then
+            self%nhist = 0
+            self%dt = dt
+         end if
+
+         call self%fu(t, u, udot)
+         self%fevals = self%fevals + 1
+
+         if (self%nhist < self%order + 1) then
+            ! The starting values must be computed with a single-step method: we chose the RK
+            ! method of the same order. With 'itask=2', the value of 'tout' is not important, it
+            ! just needs to be beyond 't'.
+            ui = u
+            tnew = t
+            ode_start = rktvd(self%fu, self%neq, self%order)
+            call ode_start%integrate(ui, tnew, t + 2*dt, dt, itask=2, status=status_start)
+            self%fevals = self%fevals + ode_start%fevals
             if (.not. status_start%ok()) then
                call status_raise(status_start%code, "hrweno_tvdode::mstvd%integrate", &
                                  "Failed to compute the starting values: "//status_start%msg, &
                                  status)
                return
             end if
-         end do
-
-         self%fevals = ode_start%fevals
-         self%dt = dt
-         self%istate = 2
-
-      end if
-
-      ! Equation (4.26), page 48.
-      do
-
-         if (is_done(t, tout, dt)) exit
-
-         call self%fu(t, u, udot)
-         ui = (25*u + 50*dt*udot + 7*uold(:, 4) + 10*dt*udotold(:, 4))/32
-         t = t + dt
-         self%fevals = self%fevals + 1
+            self%nhist = self%nhist + 1
+         else
+            ! Equation (4.26), page 48.
+            ui = (25*u + 50*dt*udot + 7*uold(:, 4) + 10*dt*udotold(:, 4))/32
+            tnew = t + dt
+         end if
 
          ! Shift u and udot values one step into the past
          udotold = eoshift(udotold, shift=-1, dim=2)
@@ -333,11 +351,24 @@ contains
          udotold(:, 1) = udot
          uold(:, 1) = u
          u = ui
+         t = tnew
+         self%tlast = t
+         self%istate = 2
 
       end do
       end associate
 
    end subroutine mstvd_integrate
+
+   pure subroutine mstvd_reset(self)
+   !! Discard the history of the previous steps, so that the next call to `integrate` starts a
+   !! new problem, with any `u`, `t` and `dt`. The number of function evaluations is not reset.
+      class(mstvd), intent(inout) :: self
+         !! Object.
+
+      if (self%status%ok()) self%istate = 1
+
+   end subroutine mstvd_reset
 
    pure subroutine next_step(t, tout, dt, itask, h, last)
     !! Aux procedure to compute the size of the next step. With `itask = 1`, the step is

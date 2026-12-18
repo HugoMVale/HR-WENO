@@ -14,6 +14,7 @@ module test_tvdode
    logical, parameter :: verbose = .false.
    integer, parameter :: nu = 10
    integer :: ii
+   integer :: ncalls = 0 ! number of calls to 'fu_count'
    real(dp), parameter :: a(nu) = [(-1.0_dp + real(ii - 1, dp)*4/(nu - 1), ii=1, nu)]
 
 contains
@@ -28,6 +29,9 @@ contains
                   new_unittest("mstvd", test_mstvd), &
                   new_unittest("ode order of accuracy", test_ode_order), &
                   new_unittest("rktvd ends exactly at tout", test_rktvd_tout), &
+                  new_unittest("mstvd stops at tout", test_mstvd_tout), &
+                  new_unittest("mstvd function evaluations", test_mstvd_fevals), &
+                  new_unittest("mstvd reuse and reset", test_mstvd_reset), &
                   new_unittest("ode invalid inputs", test_ode_invalid_inputs), &
                   new_unittest("ode integrate errors", test_ode_integrate_errors) &
                   ]
@@ -198,6 +202,143 @@ contains
       real(dp), intent(in) :: t, u(:)
       real(dp), intent(out) :: udot(:)
       udot = cos(t)*u
+   end subroutine
+
+   subroutine test_mstvd_tout(error)
+   !! Regression test: the integration ends at the first step that reaches `tout`, also during
+   !! the starting steps, in both directions. The result does not depend on the number of calls.
+      type(error_type), allocatable, intent(out) :: error
+      integer, parameter :: nsteps = 10
+      type(mstvd) :: ode, ode1
+      real(dp) :: u(nu), u1(nu), t, t1, dt
+      integer :: i, idir
+
+      do idir = 1, 2
+         dt = merge(0.125_dp, -0.125_dp, idir == 1) ! exact in binary: no round-off in 't'
+         ode = mstvd(fu, nu)
+         u = 0.1_dp
+         t = 0.0_dp
+
+         ! t == tout: nothing to do, the initial condition is returned
+         call ode%integrate(u, t, t, dt)
+         call check(error, t, 0.0_dp, thr=0.0_dp)
+         if (allocated(error)) return
+         call check(error, all(u == 0.1_dp), .true.)
+         if (allocated(error)) return
+         call check(error, ode%fevals, 0)
+         if (allocated(error)) return
+
+         ! One step per call
+         do i = 1, nsteps
+            call ode%integrate(u, t, i*dt, dt)
+            call check(error, t, i*dt, thr=0.0_dp)
+            if (allocated(error)) return
+         end do
+
+         ! All steps in one call
+         ode1 = mstvd(fu, nu)
+         u1 = 0.1_dp
+         t1 = 0.0_dp
+         call ode1%integrate(u1, t1, nsteps*dt, dt)
+         call check(error, t1, t, thr=0.0_dp)
+         if (allocated(error)) return
+         call check(error, maxval(abs(u1 - u)), 0.0_dp, thr=0.0_dp)
+         if (allocated(error)) return
+
+         ! dt does not divide the interval: the last step is not shortened
+         do i = 1, nsteps
+            ode1 = mstvd(fu, nu)
+            u1 = 0.1_dp
+            t1 = 0.0_dp
+            call ode1%integrate(u1, t1, (i - 0.5_dp)*dt, dt)
+            call check(error, t1, i*dt, thr=0.0_dp)
+            if (allocated(error)) return
+         end do
+      end do
+
+   end subroutine test_mstvd_tout
+
+   subroutine test_mstvd_fevals(error)
+   !! Regression test: `fevals` must be the actual number of calls, including the starting steps.
+      type(error_type), allocatable, intent(out) :: error
+      type(mstvd) :: ode
+      real(dp) :: u(nu), t
+      integer :: i
+
+      ncalls = 0
+      ode = mstvd(fu_count, nu)
+      do i = 1, 2
+         u = 0.1_dp
+         t = 0.0_dp
+         call ode%integrate(u, t, 0.25_dp, 0.125_dp)
+         call check(error, ode%fevals, ncalls)
+         if (allocated(error)) return
+         call ode%integrate(u, t, 2.0_dp, 0.125_dp)
+         call check(error, ode%fevals, ncalls)
+         if (allocated(error)) return
+         call ode%reset()
+      end do
+
+   end subroutine test_mstvd_fevals
+
+   subroutine test_mstvd_reset(error)
+   !! Regression test: starting another problem with the history of the previous one must be
+   !! reported, and `reset` must give the same result as a new object.
+      type(error_type), allocatable, intent(out) :: error
+      type(mstvd) :: ode, ode_new
+      type(status_type) :: status
+      real(dp) :: u(nu), u_new(nu), t, t_new
+      real(dp), parameter :: dt(2) = [0.01_dp, 0.02_dp], tout = 1.0_dp
+      integer :: i
+
+      ode = mstvd(fu, nu)
+      u = 0.1_dp
+      t = 0.0_dp
+      call ode%integrate(u, t, tout, dt(1))
+
+      ! Without reset: error, and 'u' and 't' are untouched
+      u = 0.2_dp
+      t = 0.0_dp
+      call ode%integrate(u, t, tout, dt(1), status=status)
+      call check(error, status%code, hrweno_invalid_argument)
+      if (allocated(error)) return
+      call check(error, index(status%msg, "reset") > 0, .true.)
+      if (allocated(error)) return
+      call check(error, t == 0.0_dp .and. all(u == 0.2_dp), .true.)
+      if (allocated(error)) return
+
+      ! With reset, also with another time step
+      do i = 1, 2
+         call ode%reset()
+         u = 0.2_dp
+         t = 0.0_dp
+         call ode%integrate(u, t, tout, dt(i), status=status)
+         call check(error, status%code, hrweno_ok)
+         if (allocated(error)) return
+         ode_new = mstvd(fu, nu)
+         u_new = 0.2_dp
+         t_new = 0.0_dp
+         call ode_new%integrate(u_new, t_new, tout, dt(i))
+         call check(error, t, t_new, thr=0.0_dp)
+         if (allocated(error)) return
+         call check(error, maxval(abs(u - u_new)), 0.0_dp, thr=0.0_dp)
+         if (allocated(error)) return
+      end do
+
+      ! Reset does not make a failed object valid
+      ode = mstvd(fu, 0)
+      call ode%reset()
+      call ode%integrate(u, t, tout, dt(1), status=status)
+      call check(error, status%code, hrweno_invalid_state)
+
+   end subroutine test_mstvd_reset
+
+   !> Same as 'fu', but counts the number of calls
+   subroutine fu_count(t, u, udot)
+      real(dp), intent(in) :: t, u(:)
+      real(dp), intent(out) :: udot(:)
+      ncalls = ncalls + 1
+      call fu(t, u, udot)
    end subroutine
 
    !> Simple linear u'(u) to test ode solvers
