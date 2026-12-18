@@ -1,5 +1,5 @@
 module hrweno_grids
-!!   This module implements a convenience 1D grid class. The module is mostly indented to help
+!!   This module implements a convenience 1D grid class. The module is mostly intended to help
 !! write the examples. The WENO schemes themselves are completely independent from this module,
 !! so that they can be used anywhere.
 
@@ -311,7 +311,7 @@ contains
    end subroutine grid1_geometric
 
    pure subroutine grid1_compute(self, xedges, spacing, name, status)
-   !! Auxiliar procedure to compute/assign grid components. If the edges are not finite and
+   !! Auxiliary procedure to compute/assign grid components. If the edges are not finite and
    !! strictly increasing, an error is reported and the grid is left unchanged.
       class(grid1), intent(inout) :: self
         !! Object.
