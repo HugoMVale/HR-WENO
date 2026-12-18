@@ -36,7 +36,7 @@ jobs:
         
   # Matrix test 
   test_matrix:
-    name: ${{ matrix.os }}-${{ matrix.compiler }}
+    name: ${{ matrix.os }}-${{ matrix.compiler }}-${{ matrix.compiler-version }}
     runs-on: ${{ matrix.os }}
     needs: test_quick
     strategy:
@@ -67,7 +67,7 @@ jobs:
           platform: ${{ matrix.os }}
           extra-packages: ${{ matrix.extra-packages }}
 
-      - name: Test debug
+      - name: Test Debug
         run: fpm test --compiler ${{ matrix.compiler }} --profile debug --verbose
 
       - name: Test Release
