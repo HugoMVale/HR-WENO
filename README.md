@@ -5,7 +5,7 @@
 [![Language](https://img.shields.io/badge/-Fortran-734f96?logo=fortran&logoColor=white)](https://github.com/topics/fortran)
 
 <p align="center">
-  <img src="output/example1/example1d.gif" width="500" alt="Solution of Burger's equation with 5th order WENO">
+  <img src="output/example1/example1d.gif" width="500" alt="Solution of Burgers' equation with 5th order WENO">
 </p>
 
 ## Description
@@ -80,6 +80,14 @@ call myweno%reconstruct(v, vl, vr)
 ...
 ```
 
+Keep in mind that:
+
+* the full order `(2k-1)` is reached on uniform grids and approached on smoothly varying ones, but it decreases to `k` on irregular grids;
+* the reconstruction is only 1st order in the `k-1` cells next to each boundary, unless you include ghost cells in `v`;
+* `eps` should scale with the square of the magnitude of `v`; the default (1e-6) is meant for values of order 1.
+
+See the [API Reference](https://hugomvale.github.io/HR-WENO/) for details.
+
 ### Error handling
 
 Constructors, such as `rktvd(...)` and `weno(...)`, never stop the program. If an input is invalid, the returned object has `status%ok()` false and a description in `status%msg`, so check `status` after creating an object, as shown above.
@@ -99,7 +107,7 @@ if (.not. status%ok()) print *, trim(status%origin), ": ", trim(status%msg)
 
 ### Burgers' inviscid equation (1D)
 
-This example ([`example1_burgers_1d_fv.f90`](/example/example1_burgers_1d_fv.f90)) illustrates the application of procedures `weno` and `rktvd` for solving [Burger's inviscid equation](https://en.wikipedia.org/wiki/Burgers%27_equation) using a finite volume (FV) formulation. The results are depicted in the figure at the top of the page and demonstrate the excellent resolution of the shock wave.
+This example ([`example1_burgers_1d_fv.f90`](/example/example1_burgers_1d_fv.f90)) illustrates the application of procedures `weno` and `rktvd` for solving [Burgers' inviscid equation](https://en.wikipedia.org/wiki/Burgers%27_equation) using a finite volume (FV) formulation. The results are depicted in the figure at the top of the page and demonstrate the excellent resolution of the shock wave.
 
 ### Population balance equation (2D)
 This example ([`example2_pbe_2d_fv.f90`](/example/example2_pbe_2d_fv.f90)) illustrates the application of procedures `weno` and `mstvd` for solving a [population balance equation](https://en.wikipedia.org/wiki/Population_balance_equation) with 2 internal coordinates using a finite volume (FV) formulation. The results are depicted in the figure below and demonstrate the excellent resolution of the pulse.
