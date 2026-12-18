@@ -26,6 +26,7 @@ contains
       testsuite = [ &
                   new_unittest("rktvd", test_rktvd), &
                   new_unittest("mstvd", test_mstvd), &
+                  new_unittest("rktvd ends exactly at tout", test_rktvd_tout), &
                   new_unittest("ode invalid inputs", test_ode_invalid_inputs), &
                   new_unittest("ode integrate errors", test_ode_integrate_errors) &
                   ]
@@ -72,6 +73,54 @@ contains
       end do
 
    end subroutine test_rktvd
+
+   subroutine test_rktvd_tout(error)
+   !! The last step is shortened: `t == tout` on return, in both directions, and the solution
+   !! is still accurate. `itask = 2` takes a full `dt` step.
+      type(error_type), allocatable, intent(out) :: error
+      type(rktvd) :: ode
+      integer :: order, idir
+      real(dp) :: t0, t, tout, dt, u(nu), u0(nu), uref(nu), s
+
+      u0 = 0.1_dp
+      do idir = 1, 2
+         s = merge(1.0_dp, -1.0_dp, idir == 1)
+         t0 = 0.2_dp
+         tout = t0 + s*1.0_dp
+         dt = s*0.3_dp ! does not divide the interval
+         do order = 1, 3
+            ode = rktvd(fu, nu, order)
+            u = u0
+            t = t0
+            call ode%integrate(u, t, tout, dt/100)
+            call check(error, t, tout, thr=0.0_dp)
+            if (allocated(error)) return
+            ode = rktvd(fu, nu, order)
+            u = u0
+            t = t0
+            call ode%integrate(u, t, tout, dt/1000)
+            uref = usol(t0, u0, t)
+            call check(error, u, uref, rel=.true., thr=2e-2_dp)
+            if (allocated(error)) return
+         end do
+      end do
+
+      ! Single step is a full dt step
+      ode = rktvd(fu, nu, 3)
+      u = u0
+      t = 0.0_dp
+      call ode%integrate(u, t, 0.1_dp, 0.3_dp, itask=2)
+      call check(error, t, 0.3_dp, thr=1e-14_dp)
+      if (allocated(error)) return
+
+      ! Coarse step that does not divide the interval
+      ode = rktvd(fu, nu, 3)
+      u = u0
+      t = 0.0_dp
+      call ode%integrate(u, t, 1.0_dp, 0.3_dp)
+      call check(error, t, 1.0_dp, thr=0.0_dp)
+
+   end subroutine test_rktvd_tout
 
    subroutine test_mstvd(error)
       type(error_type), allocatable, intent(out) :: error

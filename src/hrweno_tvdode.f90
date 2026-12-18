@@ -115,13 +115,12 @@ contains
    !!   The routine was built to work similarly to LSODE.
    !!   If `t` is already beyond `tout` in the direction of integration (i.e., \( (t - tout)
    !! sign(dt) > 0 \)), nothing is done and the status is `hrweno_ok`.
+   !!   With `itask = 1`, the last step is shortened so that the integration ends exactly at
+   !! `tout`, i.e. `t == tout` on return.
    !!
    !! @note
    !!   There are also 4th and 5th order methods, but they have lower CFL coefficients and
    !! are more difficult to implement. See Equation 4.15, page 44.
-   !!
-   !! @todo
-   !! - Adjust dt in final step to avoid overshoting tout by some fraction of dt.
       class(rktvd), intent(inout) :: self
          !! Object.
       real(dp), intent(inout) :: u(:)
@@ -131,11 +130,11 @@ contains
       real(dp), intent(in) :: tout
          !! Time where next output is desired.
       real(dp), intent(in) :: dt
-         !! Time step.
+         !! Time step (the last step is shortened if `itask = 1`).
       integer, intent(in), optional :: itask
          !! Flag indicating the task to be performed:
          !! 1 normal integration until tout (default);
-         !! 2 single `dt` step.
+         !! 2 single full `dt` step (`tout` is not enforced).
       type(status_type), intent(out), optional :: status
          !! Status: `status%code` is `hrweno_ok` on success; `hrweno_invalid_state` if the
          !! object was not successfully initialized; `hrweno_size_mismatch` if
@@ -144,7 +143,8 @@ contains
          !! program.
 
       integer :: itask_
-      logical :: valid
+      logical :: valid, last
+      real(dp) :: h
 
       ! Check input conditions
       call status_reset(status)
@@ -169,39 +169,45 @@ contains
             ! Equation (4.10), page 43.
          case (1)
             do
+               call next_step(t, tout, dt, itask_, h, last)
                call self%fu(t, u, udot)
-               u = u + dt*udot
-               t = t + dt
+               u = u + h*udot
+               t = t + h
+               if (last) t = tout
                self%fevals = self%fevals + 1
-               if (is_done(t, tout, dt) .or. itask_ == 2) exit
+               if (last .or. itask_ == 2) exit
             end do
 
             ! --------------------------------- 2nd-order RK ----------------------------------
             ! Equation (4.10), page 43.
          case (2)
             do
+               call next_step(t, tout, dt, itask_, h, last)
                call self%fu(t, u, udot)
-               ui = u + dt*udot
-               call self%fu(t + dt, ui, udot)
-               u = (u + ui + dt*udot)/2
-               t = t + dt
+               ui = u + h*udot
+               call self%fu(t + h, ui, udot)
+               u = (u + ui + h*udot)/2
+               t = t + h
+               if (last) t = tout
                self%fevals = self%fevals + 2
-               if (is_done(t, tout, dt) .or. itask_ == 2) exit
+               if (last .or. itask_ == 2) exit
             end do
 
             ! --------------------------------- 3rd-order RK -------------------------------------
             ! Equation (4.11), page 43.
          case (3)
             do
+               call next_step(t, tout, dt, itask_, h, last)
                call self%fu(t, u, udot)
-               ui = u + dt*udot
-               call self%fu(t + dt, ui, udot)
-               ui = (3*u + ui + dt*udot)/4
-               call self%fu(t + dt/2, ui, udot)
-               u = (u + 2*ui + 2*dt*udot)/3
-               t = t + dt
+               ui = u + h*udot
+               call self%fu(t + h, ui, udot)
+               ui = (3*u + ui + h*udot)/4
+               call self%fu(t + h/2, ui, udot)
+               u = (u + 2*ui + 2*h*udot)/3
+               t = t + h
+               if (last) t = tout
                self%fevals = self%fevals + 3
-               if (is_done(t, tout, dt) .or. itask_ == 2) exit
+               if (last .or. itask_ == 2) exit
             end do
 
          end select
@@ -332,6 +338,33 @@ contains
       end associate
 
    end subroutine mstvd_integrate
+
+   pure subroutine next_step(t, tout, dt, itask, h, last)
+    !! Aux procedure to compute the size of the next step. With `itask = 1`, the step is
+    !! shortened if it would go beyond `tout`.
+      real(dp), intent(in) :: t
+        !! Current time.
+      real(dp), intent(in) :: tout
+        !! Time where next output is desired.
+      real(dp), intent(in) :: dt
+        !! Nominal time step.
+      integer, intent(in) :: itask
+        !! Task flag, see `rktvd%integrate`.
+      real(dp), intent(out) :: h
+        !! Size of the next step.
+      logical, intent(out) :: last
+        !! True if the step ends at `tout`.
+
+      h = dt
+      last = .false.
+      if (itask == 1) then
+         if ((t + dt - tout)*sign(1.0_dp, dt) >= 0.0_dp) then
+            h = tout - t
+            last = .true.
+         end if
+      end if
+
+   end subroutine next_step
 
    pure logical function is_done(t, tout, dt)
     !! Aux function to check if the integration is finished.
