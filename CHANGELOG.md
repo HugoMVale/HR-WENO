@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+* Meson build, as an alternative to fpm, with options to build the tests and the examples.
+
 ## 0.2.0 (2026-12-18)
 
 This version fixes errors in the numerical results, makes the WENO reconstruction 5 to 13 times faster (3rd and 5th order), and changes the interface. Existing programs must be adapted, see [Breaking changes](#breaking-changes).

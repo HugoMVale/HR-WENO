@@ -44,6 +44,15 @@ To measure the speed of the WENO reconstruction on your computer, run:
 fpm run --example benchmark_weno --profile release
 ```
 
+Alternatively, the library can be built with [Meson](https://mesonbuild.com/). The tests and examples are optional (`build_tests` and `build_examples`). Run these commands from the root of the repository, because the examples write to the `output` subfolder:
+
+```sh
+meson setup build -Dbuild_tests=true -Dbuild_examples=true
+meson compile -C build
+meson test -C build --suite hrweno
+./build/example/example1_burgers_1d_fv
+```
+
 ### Usage
 
 The ODE solvers (`rktvd` and `mstvd`) are called like most other solvers (e.g., LSODE): 
