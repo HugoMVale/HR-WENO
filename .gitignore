@@ -5,3 +5,5 @@
 *gcov.sh
 _site
 *.bat
+subprojects/*
+!subprojects/*.wrap

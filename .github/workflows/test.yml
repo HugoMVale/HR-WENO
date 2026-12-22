@@ -51,6 +51,14 @@ jobs:
             os: windows-latest
             compiler-version: 14
             extra-packages: ""
+          - compiler: gfortran
+            os: ubuntu-latest
+            compiler-version: 16
+            extra-packages: ""
+          - compiler: gfortran
+            os: windows-latest
+            compiler-version: 16
+            extra-packages: ""
           # - compiler: lfortran # error associate
           #   os: ubuntu-latest
           #   extra-packages: ""
@@ -73,6 +81,18 @@ jobs:
       - name: Test Release
         run: fpm test --compiler ${{ matrix.compiler }} --profile release --verbose
       
+      - name: Test Debug (meson)
+        run: |
+          meson setup build_debug --buildtype=debug -Dbuild_tests=true
+          meson compile -C build_debug
+          meson test -C build_debug --suite hrweno --print-errorlogs
+
+      - name: Test Release (meson)
+        run: |
+          meson setup build_release -Dbuild_tests=true -Dbuild_examples=true
+          meson compile -C build_release
+          meson test -C build_release --suite hrweno --print-errorlogs
+
       - name: Run Examples (Release) 
         run: |
           gfortran --version
